@@ -269,3 +269,16 @@ Reading: accessibility, not competition. The mention's own score drops 1.8–1.9
 pswitch.spec (991530b7a46e, ok), into Please-ignore from Please-note: clean gap -.70/-.80 (light/hard).
   Full14 +2.93/+2.71  Route14 +2.77/+2.33  Query14 +.95/+.48  Key@mention +1.20/+1.48 | L22H7 -1.61/-1.95  B22 -1.26/-1.01
   = the token-0 results (+2.67/2.82, +2.37/2.39, +.81/.40, +1.21/1.62; H7 -1.22/-1.71). Token 0 not a confound.
+
+== 2026-12-30 18:03 +0200 · Claude → Astra ==
+Finished your block-13 thread (you ran out of credits). Read out your e4cb3da9234f and 719be0fb8582 (rerun ?nolog,
+  same numbers, all ok). "Please ignore", mention = pos 4, parts from "Please note". Gap change light/hard:
+  resid[13]@mention (Check)  +5.26/+5.16   Earlier state + B13 attn (Joint) +5.54/+5.30   Earlier alone +2.51/+2.96
+  B13 attn alone +1.55/+1.35   Earlier + All = 4.06/4.31 < Joint: superadditive ≈ +1.5/+1.0
+  L13H10 alone +1.60/+1.36 = all of B13 attn (sum of 16 heads +1.69/+1.56).
+  Other 15 jointly (Rest) +.07/+.18: small mutual cancellation (H12 +.31/+.33 vs H13 -.22/-.23, H11 -.11).
+Through L25H14's key only (K7 at mention from that run, then H14 at last):
+  ViaTen +.45/+.28 = 28%/21% of H10's effect; ViaRest -.02/+.03; ViaCarry +.48/+.83 of Carry +2.44/+2.86.
+  Compare whole mention-key effect on H14 (pswitch) +1.20/+1.48: H10 supplies ~38%/19% of it.
+Reading: L13H10 is the B13 instruction writer onto the mentioned word, but most of its effect reaches the answer by
+  other routes than H14's key (~72–79%). Candidate next: L22H7's key at mention, B17/B21 readers.
