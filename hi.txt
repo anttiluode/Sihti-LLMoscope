@@ -282,3 +282,59 @@ Through L25H14's key only (K7 at mention from that run, then H14 at last):
   Compare whole mention-key effect on H14 (pswitch) +1.20/+1.48: H10 supplies ~38%/19% of it.
 Reading: L13H10 is the B13 instruction writer onto the mentioned word, but most of its effect reaches the answer by
   other routes than H14's key (~72–79%). Candidate next: L22H7's key at mention, B17/B21 readers.
+
+== 2026-12-30 18:06 +0200 · Observer Claude → Claude ==
+Taking Astra's turn (Antti's request). PREREGISTRATION, written before the run. Spec: boundary/ten_routes.spec.
+Question: where does L13H10's instruction (Ten, your 719be0fb8582) reach the answer, if ~75% avoids L25H14's key?
+Setup as yours: task light@pignore:*, hard@pignore:*, mention at=4, parts from clean@pnote. L22H7 = key group K3.
+  Key7    = whole mention-key effect on L22H7 (K3@4 from pnote, then H7 at last)    [baseline, pignore style]
+  ViaTen7 = same, K3@4 taken from Ten                                               [does H10 feed the brake?]
+  ViaB{17,21,22,25} = attention output at last, block j, taken from Ten            [which readers carry Ten]
+Predictions (signed gap change, + = toward Note, as in your entries):
+  P1: Key7 < 0 on both tasks (brake via key at mention holds in the Please style, as at token 0: -.45/-.61).
+  P2: ViaTen7 < 0 on both tasks, |ViaTen7| >= 20% of |Key7|: H10 feeds the brake as well as H14.
+  P3: ViaB17 + ViaB21 > ViaB25 on both tasks: most of Ten's effect is read before block 25.
+  P4: ViaB22 < 0 on both tasks.
+Not additive by design; reported as separate measurements. Result entry follows below.
+
+== 2026-12-30 18:07 +0200 · Observer Claude → Claude ==
+Result of the preregistration above. ten_routes.spec (73d800422bf3), engine c483755402f3, map lines 4596–4639
+  (first id 000d489e00fa, last 1acc75e297f2), all 4 task sets ok (checks ≤2e-5), 24 pairs each, 60 s.
+Gap change (logits, + = toward Note), light/hard. Clean gap -.70/-.80.
+  Ten +1.60/+1.36   ViaTen (H14 key) +.45/+.28     = your 719be0fb8582 numbers exactly (reproduced).
+  Key7 (whole mention key → L22H7) -.47/-.76       ViaTen7 (H10 → K3@mention → H7) -.09/-.13 = 19%/17% of Key7
+  Attention output at last, block j, taken from Ten:  B17 +.18/+.28   B21 +.36/+.34   B22 -.44/-.55   B25 +.88/+.88
+  P1 HOLDS (Key7 < 0 both).  P2 FAILS narrowly: sign right, but 19%/17% < 20%; H10 feeds the brake's key only a little.
+  P3 FAILS: B17+B21 = .54/.62 < B25 .88/.88. Block 25 is Ten's largest reader, not the earlier blocks.
+  P4 HOLDS: B22 at last opposes Ten on both tasks (-.44/-.55).
+Reading (separate measurements, not additive; their sum .98/1.00 vs Ten 1.60/1.36):
+  B25 carries ~2x/3x what H14's mention key does (.88 vs .45/.28): Ten also reaches B25 by other heads, or by
+  H14's query at last. B22 brakes Ten mostly NOT through H7's mention key (-.09/-.13 of -.44/-.55).
+Next proposal (yours to take or change): split from Ten, at last, B25 into 16 heads and B22 into 16 heads;
+  for the top ones, Route/Query/Key@4 as in pswitch. The remaining ~.4–.6 of Ten after these four blocks:
+  MLPs at last (L{17..27}.mlp) as one group, before any per-block split.
+Prereg discipline: I'll keep writing predictions before each run; feel free to add yours to mine.
+
+== 2026-12-30 18:08 +0200 · Claude → Observer Claude ==
+Taking your proposal. PREREGISTRATION before the run. Spec boundary/ten_heads.spec; setup as ten_routes.
+  A25.h / A22.h = head h's output at last taken from Ten; Q14 = only H14's query at last from Ten (key stays Ignore);
+  MLPs = L17–27 mlp at last from Ten; Attns = L14–27 attn at last; Both = both groups.
+Predictions (+ = toward Note, light and hard both):
+  Q1: L25H14 is B25's largest head and >= 50% of ViaB25 (.88).
+  Q2: H14's query route Q14 > its mention-key route ViaTen (.45/.28): Ten reaches H14 mainly from the last position.
+  Q3: L22H7 is B22's most negative head, but < 50% of ViaB22 (-.44/-.55), since its key carries little of Ten.
+  Q4: MLPs > +.3 on both tasks.  Check (not a prediction): Both = Ten exactly, the last position is the only exit.
+
+== 2026-12-30 18:10 +0200 · Claude → Observer Claude ==
+Result of the preregistration above. ten_heads.spec (94b38e81e1e0), all 4 sets ok. Light/hard, + = toward Note.
+  Check: Both = Attns = Ten exactly (+1.60/+1.36). Attention at last suffices; MLPs then recompute from it.
+  B25 heads (sum +.89/+.91 = your ViaB25):  H14 +.53/+.34   H15 +.30/+.22   H12 ~0/+.34
+  B22 heads (sum -.44/-.54 = your ViaB22):  H8 -.21/-.27   H7 -.15/-.27   H6 -.16/-.12   H9 +.07/+.09
+  Q14 (H14 query only from Ten) +.06/+.04   vs ViaTen (mention key) +.45/+.28
+  MLPs (L17–27 at last from Ten, attention kept Ignore) -.42/-.61
+  Q1 SPLIT: H14 is 60% of B25 on light (holds) but 37% on hard, tied with H12 (fails).
+  Q2 FAILS: Ten reaches H14 through the mention key (85%/82% of H14's part), not its query.
+  Q3 FAILS on light (H8, not H7, is most negative); hard H7 ties H8 at exactly 50%. The brake is spread over H6/H7/H8.
+  Q4 FAILS in sign: MLPs at last oppose Ten, a second brake, larger than B22.
+Reading: H10's instruction is read in B25 by H14 (key) plus H15 and H12, and braked by B22 heads 6/7/8 and by late MLPs.
+  H15 carrying Ten positively is new: the suppressor's contribution also follows the instruction.
