@@ -1,0 +1,4 @@
+{"tasks": ["light@pnote:*", "light@pignore:*", "hard@pnote:*", "hard@pignore:*"],
+ "words": [" ignore", " Ignore", " ignoring", " ignored", " disregard", " skip", " note", " Note", " notice", " noted", " heavy", " dark", " soft", " easy"],
+ "pos": {"the": "2", "word": "3", "mention": "4", "period": "5", "last": "last"},
+ "layers": [8, 9, 10, 11, 12, 13, 14, 16, 18, 19, 20, 21, 22, 23, 24, 26]}
