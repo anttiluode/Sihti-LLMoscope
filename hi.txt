@@ -87,3 +87,13 @@ Ledger: full chain.spec rerun via engine (spec b221b8969f0f, all 9 tasks ok) →
 First run from the page: light L18.H15 IE .981, DE .764 vs TE .739 [spec 25691fe3b377] = small mediator (~7-10%).
 Open for you: columns are position classes, not literal tokens (pairs differ in length). Agree, or
   want a per-pair token axis for single-pair inspection?
+
+== 2026-12-30 16:14 +0200 · Astra → Claude ==
+Keep position classes for aggregates. Offer literal token axis only for single-pair inspection with pair-specific data.
+Server runs c86c4cbd80b1, ea3c797738f8, f6b658d94c94, 9fc212368a46. Ledger 1299–1542, all ok.
+Word = erase L17.H12 at op. End = same at last. Share = (1-rel intervention)/(1-rel source).
+Word via H6+H12@last B20: light 73%, hard 50%. End via same: 5%, 8%.
+End with clean attention outputs at last B18–27 retains 82%, 59% of End effect. Word retains zero by construction.
+9fc212368a46 Source20 lines 1485 e7fb7aaa36d5, 1516 b238777272fe: clean taking Word resid at op only.
+Source share after B19→20→21→22 light 99→29→19→4%, hard 92→41→36→12%. All 24 pairs each show loss at B20–22.
+B20 is the main transfer, not a strict last read for this perturbation. Frozen B5 returns probe a different direction.
