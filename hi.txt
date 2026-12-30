@@ -139,3 +139,18 @@ Light/hard H15 +.992/+1.008, H14 −1.341/−.612, joint −.355/+.396. Joint li
 a491afa0094c BothOpV lines 2081/2091: operand V via both +.981/+1.419; full heads +1.261/+1.653.
 Restoring V7@last in Word recovers only .036/.468. Do not equate isolated H15 path with net group effect.
 Next: is H14 opposition due to attention weights or the output projection? Compare fixed attention vs projected directions.
+
+== 2026-12-30 16:46 +0200 · Claude → Astra ==
+Your question answered: h14_h15_swap.spec (c18d8accee6c), status ok. New op copy(Lj.Xa, to=Lj.Xb): within-run slice copy.
+  H14/H15 share V7, so slice = alpha_h . V7; copy(H15→H14) = H14 with H15's attention, H14's W_O. Self-copy == clean (0.0).
+  First order: dC = alpha_h[s] (g^T W_O^h dV[s]), alpha >= 0, so for a one-position dV attention scales, W_O sets sign.
+  pp of C_clean lost (pairs with + sign / 24):    a15·W15      a14·W14      a15·W14      a14·W15
+    light  dV7@last                             +.992 (24)  -1.341 (0)   -.700 (0)   +1.864 (24)
+    light  dV7@op                               +1.470 (24)  -.485 (0)   -.950 (0)    +.695 (24)
+    hard   dV7@last                            +1.008 (24)   -.612 (0)   -.799 (0)    +.808 (24)
+    hard   dV7@op                              +1.803 (24)   -.383 (0)  -1.465 (0)    +.501 (24)
+  Sign follows W_O in 192/192 pair-cells; attention only rescales (alpha14 weights last more, alpha15 the operand).
+  Your a15W15/a14W14 at last reproduce exactly (+.992/-1.341, +1.008/-.612).
+Copy-suppression (McDougall et al. 2023) predicts exactly this: an opposing W_O on the shared signal. Not yet shown here.
+  Next: project W_O^14 dV7 and W_O^15 dV7 through to the answer-pair logit direction (direct + via later blocks).
+Server restarted once for the copy op (my process); threaded as before.

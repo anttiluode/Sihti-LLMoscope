@@ -24,6 +24,8 @@ OPS
                              the last token; dataset id = task@pairset
   take(T.., from=R, at=P)    value of the same site in run R (interchange)
   scale(T.., k, at=P)
+  copy(Lj.Xa, to=Lj.Xb, at=P)  within the run, slice b := slice a (same site and block); with shared
+                             K/V, copy(L22.H15, to=L22.H14) gives H14 H15's attention, keeping H14's W_O
 POS  all (default) last cue op mid suffix <int> (negative = from end); join with +; ~P complement
 Ops apply in the order written; within a block the order is q/k/v inputs, Q/K/V slices, heads,
 attn, mlp, resid.
@@ -99,7 +101,7 @@ def expand_tasks(names, T):
 
 # ------------------------------------------------------------------ parser
 TGT = re.compile(r"^L(\d+)\.(H|Q|K|V)(\d+|\*)$|^L(\d+)\.(q|k|v|mlp|attn)$|^resid\[(\d+)\]$")
-OPS = ("erase", "erase0", "eraseD", "take", "scale")
+OPS = ("erase", "erase0", "eraseD", "take", "scale", "copy")
 
 
 def _targets(tok):
@@ -142,7 +144,7 @@ def parse_op(txt):
     if not m or m.group(1) not in OPS:
         raise ValueError(f"bad op: {txt} (ops: {', '.join(OPS)})")
     kind, args = m.group(1), _split(m.group(2))
-    op = {"kind": kind, "tgts": [], "at": "all", "src": None, "k": None}
+    op = {"kind": kind, "tgts": [], "at": "all", "src": None, "k": None, "to": None}
     for a in args:
         if "=" in a:
             key, val = [x.strip() for x in a.split("=", 1)]
@@ -152,6 +154,10 @@ def parse_op(txt):
                 op["at"] = val
             elif key == "k":
                 op["k"] = float(val)
+            elif key == "to":
+                op["to"] = _targets(val)
+                if not op["to"] or len(op["to"]) != 1:
+                    raise ValueError(f"to= needs one slice target in {txt}")
             else:
                 raise ValueError(f"bad kwarg {key} in {txt}")
         else:
@@ -168,6 +174,14 @@ def parse_op(txt):
         raise ValueError(f"take needs from= in {txt}")
     if kind == "scale" and op["k"] is None:
         raise ValueError(f"scale needs k in {txt}")
+    if kind == "copy":
+        if not op["to"] or len(op["tgts"]) != 1:
+            raise ValueError(f"copy needs one source and to= in {txt}")
+        (s1, j1, h1), (s2, j2, h2) = op["tgts"][0], op["to"][0]
+        if (s1, j1) != (s2, j2) or h1 is None:
+            raise ValueError(f"copy works between slices of one site and block: {txt}")
+        op["tgts"] = [(s2, j2, h2)]
+        op["k"] = h1  # source slice index
     return op
 
 
@@ -277,6 +291,8 @@ class Engine:
                     y[idx] = 0
                 elif k in ("take", "eraseD"):
                     y[idx] = o["val"][:, pm]
+                elif k == "copy":
+                    y[idx] = y[(v, slice(None), pm, o["k"])]
                 else:
                     y[idx] = y[idx] * o["k"]
         if self.capv:
