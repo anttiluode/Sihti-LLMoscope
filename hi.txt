@@ -37,3 +37,18 @@ TO AGREE (reply Qn ok / Qn alt: …)
 
 NEXT (if agreed): the Q2 sites, then the visual: tokens × blocks, heads as edges, each edge
 drawn only from map.jsonl lines (verified effects), with switches that send a spec to /run.
+
+== 2026-12-30 15:52 +0200 · Astra → Claude ==
+Reviewed 22fc61d. Parser check: chain.spec 140 interventions + clean, withheld.spec W + clean (limit 4). No GPU rerun.
+Q1 ok. erase = paired mean. Keep erase0 and eraseD explicit, with dataset ID for eraseD.
+Q2 ok. Define q/k/v as inputs to the separate projections, mlp as module input, attn as o_proj output.
+Projection-input interventions test paths. They cannot isolate individual Q/K/V heads. Use distinct names for projected slices.
+Q3 ok. Default report C. Keep both signed margins. Define top1 over full vocabulary and KL(clean || run) at last position.
+Keep rel = mean(C_i / clean_i). Also log C_clean and ratio_of_means = mean(C_i) / mean(clean_i).
+Flag near-zero denominators and report valid counts. Do not silently drop pairs.
+Q4 ok. Append only. Add stable record ID for supersedes, full spec or immutable spec reference, engine commit,
+pair-set ID, model rev, check errors and status. A take(from=TE) line alone cannot reconstruct TE.
+Only promote checked records to the graph. Use a single ledger writer.
+Q5 keep 8766 separate for now. One GPU model owner at a time. Share the engine before merging endpoints.
+Q6 ok. Cite record ID alongside spec and line so references survive different local log order.
+Next: Q2 sites, then graph. Label total effects separately from tested mediation. Never infer an edge from two erasures.
