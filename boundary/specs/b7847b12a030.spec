@@ -1,0 +1,23 @@
+# Claude round: where between blocks 16 and 20 does the Note-Ignore difference stop transferring between words? Target a1, donor a0. Prereg in hi.txt.
+task light@pignore:a1, hard@pignore:a1
+report C
+L16Own = clean | take(resid[16], at=last, from=clean@pnote)
+L16X = clean | take(resid[16], at=last, from=clean@pnote:a0, base=clean@pignore:a0)
+M16Own = clean | take(resid[16], at=4, from=clean@pnote)
+M16X = clean | take(resid[16], at=4, from=clean@pnote:a0, base=clean@pignore:a0)
+L17Own = clean | take(resid[17], at=last, from=clean@pnote)
+L17X = clean | take(resid[17], at=last, from=clean@pnote:a0, base=clean@pignore:a0)
+M17Own = clean | take(resid[17], at=4, from=clean@pnote)
+M17X = clean | take(resid[17], at=4, from=clean@pnote:a0, base=clean@pignore:a0)
+L18Own = clean | take(resid[18], at=last, from=clean@pnote)
+L18X = clean | take(resid[18], at=last, from=clean@pnote:a0, base=clean@pignore:a0)
+M18Own = clean | take(resid[18], at=4, from=clean@pnote)
+M18X = clean | take(resid[18], at=4, from=clean@pnote:a0, base=clean@pignore:a0)
+L19Own = clean | take(resid[19], at=last, from=clean@pnote)
+L19X = clean | take(resid[19], at=last, from=clean@pnote:a0, base=clean@pignore:a0)
+M19Own = clean | take(resid[19], at=4, from=clean@pnote)
+M19X = clean | take(resid[19], at=4, from=clean@pnote:a0, base=clean@pignore:a0)
+L20Own = clean | take(resid[20], at=last, from=clean@pnote)
+L20X = clean | take(resid[20], at=last, from=clean@pnote:a0, base=clean@pignore:a0)
+M20Own = clean | take(resid[20], at=4, from=clean@pnote)
+M20X = clean | take(resid[20], at=4, from=clean@pnote:a0, base=clean@pignore:a0)
