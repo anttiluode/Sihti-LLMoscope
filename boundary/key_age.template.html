@@ -1,0 +1,28 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Sihti · The mention</title>
+<style>body{background:#0e1a25;color:#eff4fb;max-width:820px;margin:4vh auto;padding:16px;font:16px/1.5 system-ui}h1{font:42px Georgia;margin:12px 0}select{background:#263c52;color:white;padding:10px;border:0;border-radius:6px;cursor:pointer}p{color:#b4c6d6}b{color:#65dfce}strong{color:#ffbc74}svg{width:100%}input{width:100%;accent-color:#65dfce}section{border-top:1px solid #415267;margin-top:18px;padding-top:16px}td,th{text-align:right;padding:6px}td:first-child,th:first-child{text-align:left}table{width:100%}</style>
+<b>SIHTI · QWEN3-1.7B · POSITION 4</b>
+<h1>When does the word carry the instruction?</h1>
+<select id=w><option>light</option><option>hard</option></select> <select id=pair><option>All 24 variants</option></select>
+<p id=story></p>
+<b>All later paths</b> &nbsp; <strong>Only the block 25 key → H14 path</strong>
+<svg id=chart viewBox="0 0 760 244"></svg>
+<input type=range id=slider min=0 max=10 value=6>
+<div id=detail></div>
+<p>Dots are measured transfers after each labeled block. Lines connect samples. The vertical scale shows the change in priming in logits from the original Ignore run.</p>
+<section><b>What can one attention update do?</b><p>Here only the attention output at the mention is borrowed from Note, leaving the rest of the block to run normally.</p><table id=updates></table></section>
+<section><b>Inside block 13</b><p>Change H10 alone or the other 15 heads together at the mention. The last row changes only the incoming state while holding the attention update fixed, then transfers the resulting mention state.</p><table id=split></table></section><p>Priming measures how much the earlier mention changes the answer margin, averaged over both sense cues. For the isolated path we take the resulting block 25 key at the mention into an otherwise clean Ignore run, then transfer just H14’s output at the final position. This measures a causal effect on the answer, not the contents of a stored instruction.</p>
+<script>
+const data=PAYLOAD,$=s=>document.getElementById(s),blocks=[0,5,10,11,12,13,14,17,19,21,24],fmt=v=>v.toFixed(3)
+for(let i=1;i<=24;i++)$('pair').add(new Option('Variant '+i))
+function draw(){
+let w=$('w').value,d=data[w],j=blocks[+$('slider').value],i=$('pair').selectedIndex
+let avg=k=>i?d[k][i-1]:d[k].reduce((a,b)=>a+b)/24,val=k=>avg(k)-avg('clean'),series=['State','Read'].map(k=>blocks.map(h=>val(k+h)))
+let lo=Math.min(-.4,...series.flat()),hi=Math.max(1,...series.flat()),x=h=>53+h*28,y=v=>197-170*(v-lo)/(hi-lo)
+$('story').textContent='Please ignore the word '+(w==='light'?'heavy / dark':'soft / easy')+'. Copy only that word’s state from “Please note …” at one block. The verb remains “ignore”.'
+$('chart').innerHTML='<path stroke="#607488" d="M53 '+y(0)+'h672 M'+x(j)+' 12V209"/>'+[lo,hi].map(z=>'<text fill="white" x="0" y="'+y(z)+'">'+z.toFixed(1)+'</text>').join('')+blocks.map(k=>'<text fill="white" x="'+(x(k)-7)+'" y="232">'+k+'</text>').join('')+series.map((s,l)=>{let color=['#65dfce','#ffbc74'][l];return '<polyline stroke="'+color+'" stroke-width="3" fill="none" points="'+s.map((z,k)=>x(blocks[k])+','+y(z)).join(' ')+'"/>'+s.map((z,k)=>'<circle fill="'+color+'" cx="'+x(blocks[k])+'" cy="'+y(z)+'" r="4"/>').join('')}).join('')
+$('detail').innerHTML='After block '+j+' · <b>'+fmt(val('State'+j))+'</b> / <strong>'+fmt(val('Read'+j))+'</strong> logits'
+$('split').innerHTML='<tr><th>Changed</th><th>All paths</th><th>Via H14 key</th></tr>'+['Ten','Rest','Carry'].map((k,l)=>'<tr><td>'+['H10','Other heads','Incoming state'][l]+'</td><td>'+fmt(val(k))+'</td><td>'+fmt(val('Via'+k))+'</td></tr>').join('')
+$('updates').innerHTML='<tr><th>Block</th><th>All paths</th><th>Via H14 key</th></tr>'+[11,12,13,14].map(k=>'<tr><td>'+k+'</td><td>'+fmt(val('Att'+k))+'</td><td>'+fmt(val('AR'+k))+'</td></tr>').join('')
+}
+document.querySelectorAll('input,select').forEach(e=>e.oninput=draw);draw()
+</script>
