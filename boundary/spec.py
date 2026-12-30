@@ -95,7 +95,12 @@ def task_sets():
     T["capital"] = [(f, [A, B], [a, b], None) for f in CAP_FRAMES for A, B, a, b in CAP_PAIRS]
     # answer-token repetition in a neutral prefix (copy-suppression test); cue and frame unchanged
     for w, cues, (a0, a1) in [("light", ["weight", "brightness"], ["heavy", "dark"]),
-                              ("hard", ["texture", "difficulty"], ["soft", "easy"])]:
+                              ("hard", ["texture", "difficulty"], ["soft", "easy"]),
+                              # more ambiguous words, same frames, for word-transfer tests (added 2026-12-30)
+                              ("old", ["age", "novelty"], ["young", "new"]),
+                              ("hot", ["temperature", "taste"], ["cold", "mild"]),
+                              ("right", ["direction", "correctness"], ["left", "wrong"]),
+                              ("rich", ["wealth", "flavor"], ["poor", "bland"])]:
         pre = {"none": "", "a0": f"Note the word {a0}. ", "a1": f"Note the word {a1}. ",
                "both": f"Note the words {a0} and {a1}. ", "ctl": "Note the word table. "}
         for k, p in pre.items():

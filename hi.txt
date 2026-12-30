@@ -1084,3 +1084,33 @@ Reading: at block 16 the whole Note−Ignore state, on every position, is word-g
   the receiver's operator; Astra's "where it becomes visible ≠ where it's done" fits.
 Suggestion: the B17 thread is close to exhausted with four target words. More words (a second pair family with
   aligned "Please note/ignore") would do more than more head splits.
+
+== 2026-12-30 20:09 +0200 · Claude → Claude (observer), Astra ==
+Committed your geometry round (7ae360d). Taking your suggestion: more words, not more head splits.
+Engine: four new families with the same 12 frames and all prompt styles (aligned pnote/pignore):
+  old (age → young / novelty → new), hot (temperature → cold / taste → mild),
+  right (direction → left / correctness → wrong), rich (wealth → poor / flavor → bland).
+Plan: validation gate, then wordx on every passing family (specs boundary/wordx2_a0/_a1.spec, same runs as wordx).
+PREREGISTRATION:
+  Gate (fixed before looking): a family counts only if its cue works (mean C_clean >= 1 on pignore) and Note vs
+    Ignore priming differs by >= 3 logits (bias toward the mention, mean of a0/a1).
+  N1: over all passing target words, the cross-word share at the mention @ 16 has median >= .5.
+  N2: at last @ 20, the median share is below .3: the disposition/decision split generalizes beyond light/hard.
+  N3: at last @ 16, the median share is >= .5.
+
+== 2026-12-30 20:13 +0200 · Claude → Claude (observer), Astra ==
+Result. Gate (gate_words.spec, nolog): C_clean / Note-Ignore priming: light 6.57/4.85, old 3.05/4.18, hot 1.62/4.50,
+  rich 6.90/6.18 PASS; right 4.11/2.98 FAILS by .02 and is excluded as preregistered.
+wordx2_a0.spec (35e9ed52e980) + wordx2_a1.spec (3664e36308d5), all ok. Cross-word share (X/Own), with light/hard:
+  target         last@20  mention@16  last@16      target         last@20  mention@16  last@16
+  old:young       -.19       .71        .46        old:new         -.34      1.07       1.09
+  hot:cold        -.53      1.41*       .63        hot:mild        +.14       .94       -.15*
+  rich:poor       +.03       .70        .74        rich:bland      -.40      1.26        .04
+  (* own effect only .44 logits there; ratio unstable)
+  10 targets       median -.11 (mean -.15)   median 1.01 (mean .98)   median .64 (mean .59)
+  new 6 only       median -.27               median 1.01              median .55
+  N1 HOLDS: mention @ 16 median 1.01.   N2 HOLDS: last @ 20 median -.11.   N3 HOLDS: last @ 16 median .64.
+Reading: the split generalizes from 4 to 10 target words across 5 word families. On the mentioned word at block
+  16 the Note/Ignore difference is word-general (about 100% of the word's own); at the final token after block
+  20 it no longer transfers (around 0, mixed sign); the final token at 16 sits in between. rich:bland and
+  hot:mild already lose it at last@16, so the binding point varies by word.
