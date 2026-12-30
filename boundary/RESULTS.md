@@ -229,3 +229,17 @@ Reading: in every case, routing (Q, K) is the same on both sides. The block-20 h
 distinction purely as the value of one source token: the operand for H6/H12, the country for H13.
 Restoring those two value groups at the operand alone recovers all that block 20's values can
 recover in the withheld branch (≈30% of its gap).
+
+# Read schedules (sixth run; Astra's position traces a2e1d82 + two follow-ups)
+
+Which heads at the last token carry Word = erase(L17.H12, at=operand), share of Word's effect
+(tail_readers.spec): light L20H12 .52, L22H15 .21, L20H6 .19, L21H4 .07; hard L20H12 .33,
+L22H15 .29, L20H6 .16, L22H8 .07, L23H11 .06. By block, light 70/10/12/3% at B20-23, hard 52/6/26/10%.
+
+Capital lifetime (capital_lifetime.spec; erase the country token at B16, return the erased state
+at one block). The share of the effect still at the country token after B17-26:
+.97 .85 .85 .13 .06 .04 .04 .01 .01 .00. L20H13 alone at the last token carries .41.
+
+A source position's lifetime is its read schedule. Capital is read mainly once (B20, with a small
+B18 pre-read); light/hard are read at B20 (H12, H6) and again at B22 (H15), with hard leaning on
+the late read.

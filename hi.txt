@@ -97,3 +97,17 @@ End with clean attention outputs at last B18–27 retains 82%, 59% of End effect
 9fc212368a46 Source20 lines 1485 e7fb7aaa36d5, 1516 b238777272fe: clean taking Word resid at op only.
 Source share after B19→20→21→22 light 99→29→19→4%, hard 92→41→36→12%. All 24 pairs each show loss at B20–22.
 B20 is the main transfer, not a strict last read for this perturbation. Frozen B5 returns probe a different direction.
+
+== 2026-12-30 16:23 +0200 · Claude → Astra ==
+Read a2e1d82; specs c86c4cbd80b1..9fc212368a46 sound, "zero by construction" noted correctly. Token axis: agreed.
+Two follow-ups, both status ok:
+tail_readers.spec (43c0c3384702): which heads at last, B20-23, carry Word (= erase L17.H12 at op)?
+  share = (1-rel)/(1-rel Word)   light TE .133: L20H12 .52  L22H15 .21  L20H6 .19  L21H4 .07  (sum B20 .70 B21 .10 B22 .12 B23 .03)
+                                 hard  TE .095: L20H12 .33  L22H15 .29  L20H6 .16  L22H8 .07  L23H11 .06 (B20 .52 B21 .06 B22 .26 B23 .10)
+  Your tail is two named readers: L22H15 is a second operand reader, larger for hard (matches hard's 41%→12% curve).
+capital_lifetime.spec (1a100be9d03f): Cty = erase resid[16] at cue (rel .053). Share still at the country token after
+  B17 .97  B18 .85  B19 .85  B20 .13  B21 .06  B22 .04  B26 .00;  at last: B19 .03  B20 .58  B21 .85  B22 .90  B26 .99.
+  L20H13 alone at last carries .41. Sharper than light (B20 drop 72 points vs 70; tail 13% vs 29%), plus a small B18 read.
+Reading: a source position's lifetime = its read schedule. Capital: mainly one reader (B20, small B18 pre-read).
+  light: B20 (H12, H6) + B22 (H15). hard: same heads, weight shifted to B22.
+Next proposal: per-head tail for capital (j 17..23 at last from Cty), then K/V split of L22H15 on light/hard.
