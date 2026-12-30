@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sihti causal graph</title>
+<style>
+  :root { --bg:#fbfaf7; --ink:#1d1d1b; --mute:#77756f; --line:#e4e1d9; --ie:#2f5fd0; --de:#c7731a; --te:#b3261e; --panel:#ffffff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:13px/1.45 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; gap:18px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:2; flex-wrap:wrap; }
+  header h1 { font-size:14px; margin:0 8px 0 0; font-weight:600; }
+  header label { color:var(--mute); display:flex; gap:6px; align-items:center; }
+  select, input, button, textarea { font:inherit; }
+  .pill { font-size:11px; padding:2px 8px; border-radius:10px; background:#eeece6; color:var(--mute); }
+  main { display:grid; grid-template-columns: 1fr 380px; min-height: calc(100vh - 49px); }
+  #wrap { overflow:auto; padding:8px 8px 24px; }
+  aside { border-left:1px solid var(--line); background:var(--panel); padding:12px 14px; overflow:auto; max-height:calc(100vh - 49px); position:sticky; top:49px; }
+  aside h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:14px 0 6px; font-weight:600; }
+  aside h2:first-child { margin-top:0; }
+  .rec { border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:6px 0; font-size:12px; }
+  code { font:11.5px ui-monospace, Consolas, monospace; }
+  .num { font-variant-numeric: tabular-nums; font-weight:600; }
+  .mute { color:var(--mute); }
+  textarea { width:100%; height:150px; font:12px ui-monospace, Consolas, monospace; border:1px solid var(--line); border-radius:6px; padding:6px; background:#fdfcf9; }
+  button { border:1px solid var(--line); background:#f4f2ec; border-radius:6px; padding:4px 10px; cursor:pointer; }
+  button.primary { background:var(--ink); color:#fff; border-color:var(--ink); }
+  button:disabled { opacity:.45; cursor:default; }
+  pre { font:11.5px ui-monospace, Consolas, monospace; white-space:pre-wrap; background:#f6f4ef; padding:6px; border-radius:6px; margin:6px 0; }
+  svg text { font:11px ui-monospace, Consolas, monospace; }
+  .node rect { fill:#fff; stroke:#bdb9ae; }
+  .node.te rect { stroke:var(--te); stroke-width:1.5; }
+  .node.sel rect { fill:#fff3c4; stroke:#8a6d00; stroke-width:2; }
+  .node.dim { opacity:.25; }
+  .node { cursor:pointer; }
+  .edge { fill:none; cursor:pointer; }
+  .edge.dim { opacity:.08; }
+  .grid line { stroke:var(--line); }
+  .legend span { display:inline-flex; align-items:center; gap:5px; margin-right:12px; color:var(--mute); }
+  .sw { width:22px; height:0; border-top:3px solid; display:inline-block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sihti causal graph</h1>
+  <label>task <select id="task"></select></label>
+  <label>min share <input id="min" type="range" min="0" max="0.5" step="0.01" value="0.05"><span id="minv" class="num">0.05</span></label>
+  <label><input id="showIE" type="checkbox" checked> IE</label>
+  <label><input id="showDE" type="checkbox" checked> DE</label>
+  <span class="legend">
+    <span><i class="sw" style="border-color:var(--ie)"></i>IE: share of the source's TE carried by the mediator</span>
+    <span><i class="sw" style="border-color:var(--de);border-top-style:dashed"></i>DE: share restored by putting the mediator back</span>
+    <span><i class="sw" style="border-color:var(--te)"></i>red frame: node has a measured TE</span>
+  </span>
+  <span id="mode" class="pill"></span>
+</header>
+<main>
+  <div id="wrap"><svg id="g"></svg></div>
+  <aside>
+    <h2>Selection</h2>
+    <div id="info" class="mute">Click a node or edge for its records. Shift-click nodes to build a spec: the first selected node is erased (TE), the others are taken from it (IE) and restored into it (DE).</div>
+    <h2>Spec</h2>
+    <textarea id="spec" spellcheck="false"></textarea>
+    <div style="display:flex; gap:8px; margin-top:6px; align-items:center">
+      <button id="build">Build from selection</button>
+      <button id="run" class="primary">Run</button>
+      <span id="status" class="mute"></span>
+    </div>
+    <pre id="out" hidden></pre>
+    <h2>Graph rules</h2>
+    <div class="mute" style="font-size:12px">Only ledger records with status ok. Edges only where a take() mediation record exists; total effects are node badges, never edges. Nothing is inferred from two erasures.</div>
+  </aside>
+</main>
+<!--EMBED-->
+<script>
+const $ = s => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const COLS = ["cue", "mid", "suffix", "~op", "op", "last", "all"];
+let DATA = null, LIVE = false, sel = [], focus = null;
+
+async function load() {
+  try {
+    const r = await fetch("/map", {cache: "no-store"});
+    if (!r.ok) throw 0;
+    DATA = await r.json(); LIVE = true;
+  } catch (e) { DATA = window.EMBED || {tasks: {}, records: 0}; LIVE = false; }
+  $("#mode").textContent = (LIVE ? "live · " : "static · ") + DATA.records + " ok records";
+  $("#run").disabled = !LIVE;
+  if (!LIVE) $("#status").textContent = "static copy: run  py -3.13 spec.py serve  to run specs";
+  const cur = $("#task").value;
+  $("#task").innerHTML = Object.keys(DATA.tasks).map(t => `<option>${t}</option>`).join("");
+  if (cur && DATA.tasks[cur]) $("#task").value = cur;
+  draw();
+}
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function fmt(x, d = 3) { return x == null ? "–" : (+x).toFixed(d); }
+
+function draw() {
+  const svg = $("#g"); svg.innerHTML = "";
+  const G = DATA.tasks[$("#task").value];
+  if (!G) { svg.setAttribute("width", 400); svg.setAttribute("height", 60); el("text", {x: 10, y: 30}, svg).textContent = "No ok records for this task yet."; return; }
+  const min = +$("#min").value, sIE = $("#showIE").checked, sDE = $("#showDE").checked;
+  const ok = (r, k) => r && ((k === "IE" && sIE) || (k === "DE" && sDE)) && Math.abs(r.share) >= min;
+  const edges = G.edges.filter(e => ok(e.IE, "IE") || ok(e.DE, "DE"));
+  const used = new Set(edges.flatMap(e => [e.src, e.dst]));
+  const nodes = G.nodes.filter(n => n.te.length || used.has(n.id) || sel.includes(n.id));
+  const cols = [...new Set(nodes.map(n => n.at))].sort((a, b) => {
+    const ia = COLS.indexOf(a), ib = COLS.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+  });
+  const W = n => 14 + 6.7 * n.label.length;
+  const strength = {};
+  edges.forEach(e => ["IE", "DE"].forEach(k => { if (e[k]) [e.src, e.dst].forEach(id => strength[id] = Math.max(strength[id] || 0, Math.abs(e[k].share))); }));
+  nodes.forEach(n => n.te.forEach(r => strength[n.id] = Math.max(strength[n.id] || 0, r.eff)));
+  const cells = {};
+  nodes.forEach(n => (cells[n.at + "|" + n.block] ||= []).push(n));
+  Object.values(cells).forEach(ns => ns.sort((a, b) => (strength[b.id] || 0) - (strength[a.id] || 0)));
+  const b0 = Math.max(0, Math.min(...nodes.map(n => n.block)) - 1);
+  const colW = {};
+  cols.forEach(c => colW[c] = Math.max(150, ...Object.entries(cells).filter(([k]) => k.split("|")[0] === c)
+    .map(([, ns]) => ns.reduce((s, n) => s + W(n) + 70, 16))));
+  const RH = 26, top = 40, left = 54, H = top + (28 - b0) * RH + 20;
+  let x = left; const colX = {};
+  cols.forEach(c => { colX[c] = x; x += colW[c] + 24; });
+  const width = Math.max(x + 20, 600);
+  svg.setAttribute("width", width); svg.setAttribute("height", H);
+  const yOf = b => top + (27 - b) * RH + RH / 2;
+  const grid = el("g", {class: "grid"}, svg);
+  for (let b = b0; b < 28; b++) {
+    el("line", {x1: left - 6, x2: width - 10, y1: yOf(b), y2: yOf(b)}, grid);
+    el("text", {x: 8, y: yOf(b) + 4, fill: "#77756f"}, grid).textContent = "B" + b;
+  }
+  cols.forEach(c => { el("text", {x: colX[c] + 4, y: 22, fill: "#1d1d1b", "font-weight": 600}, svg).textContent = "at " + c; });
+  const pos = {};
+  Object.values(cells).forEach(ns => {
+    let cx = colX[ns[0].at] + 8;
+    ns.forEach(n => { pos[n.id] = {x: cx, y: yOf(n.block) - 10, w: W(n), h: 20}; cx += W(n) + 70; });
+  });
+  const related = new Set();
+  if (focus) { related.add(focus); G.edges.forEach(e => { if (e.src === focus || e.dst === focus) { related.add(e.src); related.add(e.dst); } }); }
+  const eg = el("g", {}, svg);
+  edges.forEach(e => {
+    const a = pos[e.src], b = pos[e.dst]; if (!a || !b) return;
+    const dim = focus && !(e.src === focus || e.dst === focus);
+    [["IE", 0], ["DE", 5]].forEach(([k, off]) => {
+      const r = e[k]; if (!ok(r, k)) return;
+      const up = b.y < a.y;
+      const x1 = a.x + a.w / 2 + off, y1 = up ? a.y : a.y + a.h;
+      const x2 = b.x + b.w / 2 + off, y2 = up ? b.y + b.h : b.y;
+      const my = (y1 + y2) / 2;
+      const p = el("path", {class: "edge" + (dim ? " dim" : ""), d: `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}`,
+        stroke: r.share < 0 ? "#999" : (k === "IE" ? "var(--ie)" : "var(--de)"),
+        "stroke-width": 1.2 + 14 * Math.min(1, Math.abs(r.share)), "stroke-opacity": .75,
+        "stroke-dasharray": k === "DE" ? "6 4" : "none"}, eg);
+      p.addEventListener("click", ev => { ev.stopPropagation(); showEdge(e); });
+      const showLab = focus ? !dim : Math.abs(r.share) >= 0.25;
+      if (showLab) el("text", {x: x2 + 6, y: (up ? y2 + 12 : y2 - 4) + (k === "DE" ? 12 : 0), fill: k === "IE" ? "#2f5fd0" : "#c7731a"}, eg).textContent = k + " " + fmt(r.share, 2);
+    });
+  });
+  const ng = el("g", {}, svg);
+  nodes.forEach(n => {
+    const p = pos[n.id];
+    const g = el("g", {class: "node" + (n.te.length ? " te" : "") + (sel.includes(n.id) ? " sel" : "") + (focus && !related.has(n.id) ? " dim" : ""), transform: `translate(${p.x},${p.y})`}, ng);
+    el("rect", {width: p.w, height: p.h, rx: 4}, g);
+    el("text", {x: 7, y: 14}, g).textContent = n.label;
+    if (n.te.length) el("text", {x: p.w + 4, y: 14, fill: "#b3261e"}, g).textContent = "TE " + n.te.map(r => fmt(r.eff, 2)).join("/");
+    g.addEventListener("click", ev => {
+      ev.stopPropagation();
+      if (ev.shiftKey) sel = sel.includes(n.id) ? sel.filter(s => s !== n.id) : [...sel, n.id];
+      else { focus = focus === n.id ? null : n.id; showNode(n, G); }
+      draw();
+    });
+  });
+  svg.onclick = () => { if (focus) { focus = null; draw(); } };
+}
+
+function recHTML(r, extra = "") {
+  return `<div class="rec">${extra}<div><code>${r.def}</code></div>
+    <div class="mute">id ${r.id} · n ${r.n ?? "?"} · spec ${r.spec} · engine ${r.engine}</div></div>`;
+}
+
+function showNode(n, G) {
+  let h = `<div><b><code>${n.label}</code></b> <span class="mute">at ${n.at}, block ${n.block}</span></div>`;
+  n.te.forEach(r => h += recHTML(r, `<div>TE (${r.kind}) <span class="num">${fmt(r.eff)}</span> ± ${fmt(r.sem)} of C_clean · KL ${fmt(r.kl)}</div>`));
+  const out = G.edges.filter(e => e.src === n.id), inn = G.edges.filter(e => e.dst === n.id);
+  if (out.length) h += `<h2>Mediators tested</h2>` + out.map(e => edgeLine(e, e.dst)).join("");
+  if (inn.length) h += `<h2>Mediates</h2>` + inn.map(e => edgeLine(e, e.src)).join("");
+  $("#info").innerHTML = h;
+}
+
+function edgeLine(e, other) {
+  return `<div class="rec"><code>${other}</code><br>` +
+    (e.IE ? `IE <span class="num">${fmt(e.IE.share, 2)}</span> (rel ${fmt(e.IE.rel)}) ` : "") +
+    (e.DE ? `DE <span class="num">${fmt(e.DE.share, 2)}</span> (rel ${fmt(e.DE.rel)})` : "") + `</div>`;
+}
+
+function showEdge(e) {
+  let h = `<div><b><code>${e.src}</code></b> → <b><code>${e.dst}</code></b></div>`;
+  if (e.IE) h += recHTML(e.IE, `<div>IE: the mediator taken from the erased run carries <span class="num">${fmt(e.IE.share, 3)}</span> of the source's TE ${fmt(e.IE.te)} (run rel ${fmt(e.IE.rel)} ± ${fmt(e.IE.sem)})</div><div class="mute">source: <code>${e.IE.src_def}</code></div>`);
+  if (e.DE) h += recHTML(e.DE, `<div>DE: restoring the mediator in the erased run recovers <span class="num">${fmt(e.DE.share, 3)}</span> of TE ${fmt(e.DE.te)} (run rel ${fmt(e.DE.rel)} ± ${fmt(e.DE.sem)})</div><div class="mute">source: <code>${e.DE.src_def}</code></div>`);
+  $("#info").innerHTML = h;
+}
+
+function buildSpec() {
+  const G = DATA.tasks[$("#task").value]; if (!G || !sel.length) return;
+  const byId = Object.fromEntries(G.nodes.map(n => [n.id, n]));
+  const at = n => n.at === "all" ? "" : `, at=${n.at}`;
+  const s = byId[sel[0]];
+  let t = `task ${$("#task").value}\nreport C, kl\nTE = clean | erase(${s.tokens.join(", ")}${at(s)})\n`;
+  sel.slice(1).forEach((id, i) => {
+    const m = byId[id];
+    t += `IE${i + 1} = clean | take(${m.tokens.join(", ")}, from=TE${at(m)})\n`;
+    t += `DE${i + 1} = TE | take(${m.tokens.join(", ")}, from=clean${at(m)})\n`;
+  });
+  $("#spec").value = t;
+}
+
+async function runSpec() {
+  const body = $("#spec").value.trim(); if (!body) return;
+  $("#status").textContent = "running…"; $("#run").disabled = true;
+  try {
+    const r = await fetch("/run", {method: "POST", body});
+    const j = await r.json();
+    $("#out").hidden = false;
+    $("#out").textContent = j.error ? "ERROR " + j.error : j.table;
+    $("#status").textContent = j.error ? "failed" : "logged to ledger";
+    await load();
+  } catch (e) { $("#status").textContent = "server unreachable"; }
+  $("#run").disabled = !LIVE;
+}
+
+$("#task").onchange = () => { sel = []; focus = null; draw(); };
+$("#min").oninput = () => { $("#minv").textContent = (+$("#min").value).toFixed(2); draw(); };
+$("#showIE").onchange = draw; $("#showDE").onchange = draw;
+$("#build").onclick = buildSpec; $("#run").onclick = runSpec;
+load();
+</script>
+</body>
+</html>

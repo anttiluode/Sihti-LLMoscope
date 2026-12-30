@@ -1,3 +1,8 @@
 __pycache__/
 .ruff_cache/
 *.pyc
+boundary/*.log
+boundary/map.jsonl.lock
+boundary/chain_spec.txt
+boundary/*smoke*.json
+boundary/smoke.json

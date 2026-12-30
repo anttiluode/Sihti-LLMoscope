@@ -44,7 +44,8 @@ engine (sha of this file) + git HEAD, pairset, rev, n, n_valid, metrics, checks,
 supersedes. A correction is a new record whose header names `supersedes <id>`.
 
 CLI:    py -3.13 spec.py run x.spec [--limit N] [--out x.json] [--nolog]
-Server: py -3.13 spec.py serve [--port 8766]   POST the spec text to /run
+Server: py -3.13 spec.py serve [--port 8766]   POST the spec text to /run;
+        GET / = causal graph page (graph.html), /map = graph data (graph.py), /tasks
 """
 
 import re, os, sys, json, time, math, itertools, argparse, hashlib, subprocess
@@ -531,8 +532,24 @@ def serve(eng, port):
             self.wfile.write(data)
 
         def do_GET(self):
-            data = json.dumps({"tasks": {k: len(v) for k, v in eng.T.items()}, "engine": eng.engine}).encode()
-            self.send_response(200); self.end_headers(); self.wfile.write(data)
+            path = self.path.split("?")[0]
+            if path in ("/", "/graph"):
+                data, ctype = open(os.path.join(HERE, "graph.html"), "rb").read(), "text/html; charset=utf-8"
+            elif path == "/map":
+                from graph import graph_data
+                data, ctype = json.dumps(graph_data()).encode(), "application/json"
+            elif path == "/tasks":
+                data = json.dumps({"tasks": {k: len(v) for k, v in eng.T.items()}, "engine": eng.engine}).encode()
+                ctype = "application/json"
+            else:
+                self.send_response(404); self.end_headers(); return
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *a):
+            pass
 
     print(f"spec server on http://127.0.0.1:{port}  (POST spec text to /run)", flush=True)
     HTTPServer(("127.0.0.1", port), H).serve_forever()

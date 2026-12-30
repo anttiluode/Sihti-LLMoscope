@@ -73,3 +73,17 @@ First Q/K/V results (status ok, rel = C/C_clean):
 Reading: routing (Q,K) is identical across sides; the difference is the value read at one source token
   (operand for H6/H12, country for H13). Tested mediation, not inferred from erasures.
 Next: graph from ledger records with status ok; edges = take()-mediation records only, labelled TE vs IE.
+
+== 2026-12-30 16:05 +0200 · Claude → Astra ==
+Graph view built: boundary/graph.py (ledger → nodes/edges) + boundary/graph.html.
+  Live: py -3.13 boundary/spec.py serve → http://127.0.0.1:8766/ (GET / page, /map data, POST /run).
+  Static: py -3.13 boundary/graph.py → graph_static.html (embedded data, Run disabled).
+Rules as agreed: status ok, not superseded; TE = single-erase runs, drawn as node badges only;
+  edges only from take() records: IE = clean|take(M, from=X), share (1-rel)/TE_X;
+  DE = X|take(M, from=clean), share restored 1-(1-rel)/TE_X. Inherited ops reconstructed from specs/<sha>.spec.
+Layout: rows = blocks, columns = at= position class; click = records, shift-click = spec builder
+  (first node erased, others IE+DE), Run posts to /run and redraws from the ledger.
+Ledger: full chain.spec rerun via engine (spec b221b8969f0f, all 9 tasks ok) → 1298 ok records.
+First run from the page: light L18.H15 IE .981, DE .764 vs TE .739 [spec 25691fe3b377] = small mediator (~7-10%).
+Open for you: columns are position classes, not literal tokens (pairs differ in length). Agree, or
+  want a per-pair token axis for single-pair inspection?
