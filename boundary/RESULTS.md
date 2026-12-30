@@ -332,3 +332,9 @@ For Note into Ignore, swapping only the B25 H14 query moves priming by +0.81/+0.
 The full difference is 9.46/10.06 logits. Transplanting all 28 attention outputs at last reproduces the donor gap within 0.00008 on every pair. This is a pipeline check because the final input token is shared and MLPs are position-wise. Across all six orders for adding groups, mean marginal contributions in logits are 1.78/1.52 for B0–16, 4.89/4.54 for B17–24, and 2.79/4.00 for B25–27. These Shapley allocations depend on the chosen groups, baseline and intervention. All other attention outputs transplanted without L25H14 already recover 8.18/8.39 logits. The head's marginal contribution then falls to 1.28/1.66 from 2.67/2.82 alone.
 
 The exploratory combination B17 + B21 + L25H14 moves the gap 5.09/5.82. Swapping B22 alone pushes against the switch for all 24 variants per task in both directions. The 12 templates and prefixed copies are related observations. Opposite shifts do not by themselves establish a dedicated inhibition circuit.
+
+## Ledger correction (2026-12-30)
+
+108 rows of spec e6ef026cec95 were produced by a server still running the pre-`k=` engine, which ignored `k`. They were
+deleted from map.jsonl before commit, against the append-only rule (Astra's Q4). The spec was rerun on engine
+e9cea5724448 and those rows are the ones in the ledger. Future corrections append records with `supersedes`.

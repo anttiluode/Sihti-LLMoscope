@@ -35,7 +35,8 @@ Ops apply in the order written; within a block the order is q/k/v inputs, Q/K/V 
 attn, mlp, resid.
 
 METRICS per pair: C = half side contrast of logit(a0)-logit(a1) at the last token; m0, m1 =
-the two signed side margins; top1 = share of sides whose full-vocabulary argmax is that side's
+the two signed side margins; ent = side-mean entropy at last (nats); pab = side-mean p(a0)+p(a1);
+top1 = share of sides whose full-vocabulary argmax is that side's
 answer; kl = mean over sides of KL(clean || run) at the last token.
 Aggregates: rel = mean_i(C_i / clean_i) over pairs with |clean_i| >= EPS (n_valid reported,
 pairs never dropped), ratio_of_means = mean(C) / mean(clean), plus means of the rest.
@@ -498,8 +499,11 @@ class Engine:
                 top = lg.argmax(-1)
                 top1 = ((top[:, 0] == a0).float() + (top[:, 1] == a1).float()).div(2).tolist()
                 kl = (lp_clean.exp().unsqueeze(0) * (lp_clean.unsqueeze(0) - lp)).sum(-1).mean(1).tolist()
+                ent = (-(lp.exp() * lp).sum(-1)).mean(1).tolist()                      # side-mean entropy (nats)
+                pab = (lp[:, :, a0].exp() + lp[:, :, a1].exp()).mean(1).tolist()       # side-mean p(a0)+p(a1)
                 for i, k in enumerate(batch):
-                    rec = dict(C=C[i], m0=m[i, 0].item(), m1=m[i, 1].item(), top1=top1[i], kl=kl[i])
+                    rec = dict(C=C[i], m0=m[i, 0].item(), m1=m[i, 1].item(), top1=top1[i], kl=kl[i],
+                               ent=ent[i], pab=pab[i])
                     if k == "__clean_copy":
                         clean_dev = max(clean_dev, abs(rec["C"] - out["clean"]["C"]))
                     else:
@@ -558,7 +562,8 @@ class Engine:
                 mean = lambda f: sum(r[k][f] for r in rows) / len(rows)
                 summ[k] = {"rel": mu, "sem": sd / math.sqrt(max(1, len(rel))), "n_valid": len(valid),
                            "C": mean("C"), "ratio_of_means": mean("C") / (sum(cl) / len(cl)),
-                           "m0": mean("m0"), "m1": mean("m1"), "top1": mean("top1"), "kl": mean("kl")}
+                           "m0": mean("m0"), "m1": mean("m1"), "top1": mean("top1"), "kl": mean("kl"),
+                           "ent": mean("ent"), "pab": mean("pab")}
             res["tasks"][task] = {"n": len(rows), "n_valid": len(valid), "pairset": pairset,
                                   "C_clean": sum(cl) / len(cl),
                                   "top1_clean": sum(r["clean"]["top1"] for r in rows) / len(rows),
