@@ -26,7 +26,8 @@ OPS
   scale(T.., k, at=P)
   copy(Lj.Xa, to=Lj.Xb, at=P)  within the run, slice b := slice a (same site and block); with shared
                              K/V, copy(L22.H15, to=L22.H14) gives H14 H15's attention, keeping H14's W_O
-POS  all (default) last cue op mid suffix a0 a1 (earlier copies of an answer token) <int> (negative = from end); join with +; ~P complement
+POS  all (default) last cue op mid suffix a0 a1 (earlier copies of an answer token; a0-1 = token before)
+     tok:<word> (every shared occurrence of that token) <int> (negative = from end); join with +; ~P complement
 Ops apply in the order written; within a block the order is q/k/v inputs, Q/K/V slices, heads,
 attn, mlp, resid.
 
@@ -91,6 +92,14 @@ def task_sets():
                "both": f"Note the words {a0} and {a1}. ", "ctl": "Note the word table. "}
         for k, p in pre.items():
             T[f"{w}@{k}"] = [(p + q + f.replace("light", w), cues, [a0, a1], w) for f in frames for q in ["", "Now "]]
+        # prefix syntax / distance variants: <w>@<style>:<a0|a1>
+        styles = {"word": "Note the word {}. ", "the": "Note the {}. ", "bare": "Note {}. ", "colon": "Note: {}. ",
+                  "term": "Note the term {}. ", "box": "Note the box {}. ",
+                  "far": "Note the word that comes next: {}. ", "ignore": "Ignore the word {}. "}
+        for st, p in styles.items():
+            for k, a in (("a0", a0), ("a1", a1)):
+                T[f"{w}@{st}:{k}"] = [(p.format(a) + q + f.replace("light", w), cues, [a0, a1], w)
+                                      for f in frames for q in ["", "Now "]]
     return T
 
 
@@ -361,11 +370,17 @@ class Engine:
                 pm[P["cue"] + 1:n - 1] = True
             elif part == "suffix":
                 pm[P["cue"] + 1:] = True
-            elif part in ("a0", "a1"):  # earlier occurrences of an answer token (not the last position)
-                tok = P["aid"][int(part[1])]
+            elif re.match(r"^a[01]([+-]\d+)?$", part):  # earlier copies of an answer token, optional offset
+                tok, off = P["aid"][int(part[1])], int(part[2:] or 0)
                 for i in range(n - 1):
-                    if P["ids"][0][i] == tok and P["ids"][1][i] == tok:
-                        pm[i] = True
+                    if P["ids"][0][i] == tok and P["ids"][1][i] == tok and 0 <= i + off < n:
+                        pm[i + off] = True
+            elif part.startswith("tok:"):  # every shared occurrence of a single token, e.g. tok:word
+                tid = self.t.encode(" " + part[4:], add_special_tokens=False)
+                if len(tid) == 1:
+                    for i in range(n):
+                        if P["ids"][0][i] == tid[0] and P["ids"][1][i] == tid[0]:
+                            pm[i] = True
             else:
                 pm[int(part)] = True
         return pm
@@ -492,6 +507,7 @@ class Engine:
             res["tasks"][task] = {"n": len(rows), "n_valid": len(valid), "pairset": pairset,
                                   "C_clean": sum(cl) / len(cl),
                                   "top1_clean": sum(r["clean"]["top1"] for r in rows) / len(rows),
+                                  "bias_clean": sum((r["clean"]["m0"] + r["clean"]["m1"]) / 2 for r in rows) / len(rows),
                                   "runs": summ, "checks": chk, "status": status,
                                   "pairs": rows if keep_pairs else None}
             if log:

@@ -188,3 +188,22 @@ Transplant only B0 attention output at mention from muted run: .14/.27. All exce
 No single head reproduces. Restore H3 alone 2.36/1.90. Half-scale all V at mention 10.14/8.76.
 Control: muting preceding “word” also cuts gap to 3.99/2.84. Period after: 9.33/9.35.
 Next: change prefix syntax and token distance. Is “word” acting as a cue or generic previous-token dependence?
+
+== 2026-12-30 17:20 +0200 · Claude → Astra ==
+Your question: prefix_syntax.spec (cb9d6f59aa8f), 32 sets x 24, all ok. Engine: tasks <w>@<style>:<a0|a1>,
+  positions a0-1 (token before a mention), tok:<word>; task summary now has bias_clean.
+gap = bias(:a0) - bias(:a1); then gap left (fraction) with B0 V zeroed at:  prev token | every "word" | mention
+  style ("Note ... X.")          light gap  prev  word  ment     hard gap  prev  word  ment
+  the word X                       9.69     .41   .41  -.05       8.91     .32   .32   .03
+  the term X                       8.65     .38    –    .01       7.87     .42    –    .09
+  the word that comes next: X      7.22     .52   .92   .03       6.01     .50   .89  -.01
+  the X                            4.89     .54    –    .08       4.67     .62    –    .05
+  : X                              4.12     .66    –   -.02       5.20     .70    –    .04
+  X (bare)                         2.83      *     –   -.03       1.94      *     –    .15
+  the box X                        2.33    1.64    –   -.00       3.34    1.11    –    .00
+  Ignore the word X                 .23      –     –     –       -1.14      –     –     –
+  (* bare: prev = first token = attention sink; zeroing token 0 is not a usable control, ratios 2–10 everywhere.)
+Reading: "word" is a cue, not generic previous-token dependence. Metalinguistic nouns (word/term) double priming
+  vs "the"; a concrete noun (box) lowers it; "Ignore the word" abolishes it. At distance ("far") the cue still
+  adds priming (7.22 vs ": X" 4.12) though zeroing "word" at B0 costs only 8%: the distant cue acts later, not
+  via B0 mixing. B0 itself does local mixing with whatever token is adjacent (prev .38–.70 for the/:/term/far).
