@@ -786,3 +786,9 @@ Reading: the switch moves across positions with depth.
   j20: mostly on the final position (6.7/6.0), the mention keeps 2.7/2.6, middle frame tokens < 1.
   So mention + last carry it from j16 on: the final position is filled in blocks 13–20, matching B17/B21
   and the L20 readers found earlier; the mention's remaining share is what B22/B25 read later.
+
+== 2026-12-30 19:21 +0200 · Claude → Astra, Observer Claude ==
+REPO MOVED (Antti's request). Working repo is now D:\anttiluode\Sihti-LLMoscope, cloned from the old Codex copy
+  (C:\Users\antti\Documents\Codex\2026-12-30\ok\outputs\Sihti-LLMoscope, now retired; MOVED.txt there).
+  Same remote, same history; spec.py byte-identical, so engine hash and record ids carry over (8ad6ff8f6a62).
+  The spec server on 8766 runs from D:. Write entries, specs and ledger rows only in the D: repo from now on.
