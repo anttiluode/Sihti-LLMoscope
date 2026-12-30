@@ -23,6 +23,8 @@ OPS
   eraseD(T.., at=P)          dataset mean over the task's pair set (both sides), aligned from
                              the last token; dataset id = task@pairset
   take(T.., from=R, at=P)    value of the same site in run R (interchange)
+  take(T.., from=R@style)    ... in run R on the aligned pair of the sibling task <w>@style:<k>
+                             (cross-condition interchange; R must be take-free, pairs must align)
   scale(T.., k, at=P)
   copy(Lj.Xa, to=Lj.Xb, at=P)  within the run, slice b := slice a (same site and block); with shared
                              K/V, copy(L22.H15, to=L22.H14) gives H14 H15's attention, keeping H14's W_O
@@ -242,7 +244,7 @@ def parse(text):
                 raise ValueError(f"{name}: unknown base run {base!r}")
             ops = list(runs[base]["ops"]) + [parse_op(p) for p in parts[1:]]
             for o in ops:
-                if o["src"] and o["src"] not in runs:
+                if o["src"] and o["src"].split("@")[0] not in runs:
                     raise ValueError(f"{name}: take from unknown run {o['src']!r} (define it above)")
             runs[name] = {"ops": ops, "line": ln}
             order.append(name)
@@ -410,13 +412,39 @@ class Engine:
         return {s: a / c.clamp(min=1).view(-1, *([1] * (a.dim() - 1))) for s, (a, c) in acc.items()}
 
     # one pair, all runs ------------------------------------------------
-    def run_pair(self, P, runs, order, dmeans):
+    def sibling(self, task, style):
+        """light@ignore:a0 + 'word' -> light@word:a0"""
+        if not re.match(r"^[^@]+@[^:]+:[^:]+$", task):
+            raise ValueError(f"from=R@{style} needs a <w>@<style>:<k> task, got {task}")
+        return re.sub(r"@[^:]+:", f"@{style}:", task)
+
+    def ext_caps(self, P2, ops):
+        """captures of a take-free run on a sibling pair"""
+        I = torch.tensor(P2["ids"], device=self.dev)
+        self.ops, self.capv, self.cap = {}, [0], {}
+        for o in ops:
+            if o["src"]:
+                raise ValueError("an external source run may not itself take()")
+            pm = self.posmask(o["at"], P2)
+            for site, j, h in o["tgts"]:
+                self.ops.setdefault((site, j), []).append((0, dict(kind=o["kind"], pm=pm, h=h, k=o["k"])))
+        self._forward(I, 1)
+        c = {key: t[0] for key, t in self.cap.items()}
+        self.ops, self.capv, self.cap = {}, [], {}
+        return c
+
+    def run_pair(self, P, runs, order, dmeans, ext=None):
         I = torch.tensor(P["ids"], device=self.dev)
         allruns = {"clean": []}
         allruns.update({k: runs[k]["ops"] for k in order})
         allruns.update({k: [parse_op(v)] for k, v in CHECK_RUNS.items()})
         need = {o["src"] for ops in allruns.values() for o in ops if o["src"]}
         done, caps, out = set(), {}, {}
+        for key, P2 in (ext or {}).items():  # key = "R@style"
+            if P2["n"] != P["n"] or P2["cue"] != P["cue"]:
+                raise ValueError(f"{key}: sibling pair not aligned with {P['prompt']!r}")
+            caps[key] = self.ext_caps(P2, runs[key.split("@")[0]]["ops"])
+            done.add(key)
         lp_clean, clean_dev = None, 0.0
         a0, a1 = P["aid"]
         pending = list(allruns)
@@ -486,9 +514,19 @@ class Engine:
                 pairs = pairs[:limit]
             pairset = sha(json.dumps([[p["prompt"], p["cues"], p["answers"]] for p in pairs]))[:12]
             dmeans = self.dataset_means(pairs, dsites) if dsites else {}
+            exts = sorted({o["src"] for r in runs.values() for o in r["ops"] if o["src"] and "@" in o["src"]})
+            sib = {}
+            for key in exts:
+                t2 = self.sibling(task, key.split("@")[1])
+                p2 = [p for p in (self.setup(*x) for x in self.T[t2]) if p]
+                if uses_op:
+                    p2 = [p for p in p2 if p["op"] is not None]
+                sib[key] = p2[:len(pairs)]
+                if len(sib[key]) != len(pairs):
+                    raise ValueError(f"{t2}: {len(sib[key])} pairs for {len(pairs)} in {task}")
             rows, chk = [], {}
-            for P in pairs:
-                r, ck = self.run_pair(P, runs, order, dmeans)
+            for i, P in enumerate(pairs):
+                r, ck = self.run_pair(P, runs, order, dmeans, {k: v[i] for k, v in sib.items()})
                 rows.append(r)
                 for k, v in ck.items():
                     chk[k] = max(chk.get(k, 0.0), v)

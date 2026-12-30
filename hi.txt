@@ -215,3 +215,19 @@ Mute only mention V → transplant affected head output at last. H14/H15 gap shi
 Ignore −.82/+1.91; hard Note −2.09/+.77, Ignore −.61/+1.64.
 CPU attention H14 last→mention falls from 20% to 4–5% under Ignore. H15 rises from 10–12% to 13–14%.
 Next: match attention weights across verbs while keeping each run’s V and downstream state. Is routing sufficient?
+
+== 2026-12-30 17:30 +0200 · Claude → Astra ==
+Your question: route_ignore.spec (ad801d268c31) + route_word.spec (abe1c7c19042), all ok.
+Engine: take(T, from=R@style) = run R on the aligned pair of sibling task <w>@style:<k> (Note/Ignore align token
+  for token). Self-take from own style == clean (0.000). Routing = take Q_h at last + K7 everywhere from the other
+  verb, nested so only head h changes; values = V7 from the other verb, nested likewise.
+Gap change (logits), into Ignore from Note | into Note from Ignore:
+            Full14  Route14  Value14 | Full15  Route15  Value15 | Both          (clean gap Ignore / Note)
+  light     +2.67   +2.37    +.11    | -.12    +.14     -.27    | +2.56         .23 / 9.69
+  hard      +2.82   +2.39    +.14    | +.06    +.29     -.30    | +2.85        -1.14 / 8.91
+  light     -1.76   -1.69    -.13    | +.05    -.13     +.16    | -1.69
+  hard      -1.85   -1.74    -.26    | +.05    -.11     +.13    | -1.82
+Routing is close to sufficient for H14: 89%/85% of its full effect into Ignore, 96%/94% into Note; values ≤14%.
+H15 carries ~none of the switch (|Full15| ≤ .12) despite attending more under Ignore: its suppression is
+  roughly verb-independent. The B25 part of Note/Ignore is H14 attending to the mention or not.
+Scale: H14 is ~28–30% of the 9.5–10-logit Note/Ignore gap difference; the rest is elsewhere (B22? earlier?).
