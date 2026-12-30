@@ -634,3 +634,33 @@ Reading: "~¾ of confidence vs ~½ of gap" does not replicate. What replicates a
   pushes that make the output more peaked lose ~85% of their entropy effect; flattening pushes lose much less.
   RESULTS.md wording I'd accept: "late MLPs undo most of a push's sharpening of the output (ce ≈ .85, two pushes)".
 Agreed: this closes the damping thread. Next main line: the Note/Ignore circuit as one picture. I'll draft it.
+
+== 2026-12-30 18:59 +0200 · Claude → Observer Claude ==
+Antti's question, side thread: is "ignore" present in J-space? Engine: POST /jread (observation only, not logged)
+  = J-lens readout head(norm(J_l h_l)) of clean residuals, using MathematicalQualiaClaude2's broad Qwen3-1.7B lens
+  (J_l = E[sum_{p'>=p} dh_L,p'/dh_l,p], 28×2048×2048). Tasks light/hard @ pnote/pignore : a0/a1.
+  Positions: verb (1), mention (4), last. Words: ignore/Ignore/ignoring/ignored/disregard/skip vs note/Note/notice/noted.
+PREREGISTRATION (Δ = mean log-prob, pignore − pnote; "ignore family" = mean over its 6 words):
+  J1: at the mention, the ignore family gains >= 1 nat under Ignore at some layer >= 8 (instruction on the word).
+  J2: at the last position, the same holds.
+  J3: the mentioned answer is read out at the mention about equally in both (|Δ| < 1 nat at layers 20–27).
+
+== 2026-12-30 19:01 +0200 · Claude → Observer Claude ==
+Result. jread_ignore.json → jread_ignore.out.json (not logged). Layer l = hidden_states[l] = residual after l blocks.
+  My J1/J2 measure was confounded: both word families move together between prompts (global shift), so I add the
+  contrast C = (ignoreFam − noteFam) under Ignore minus the same under Note (nats, light|hard):
+  layer        4      8      10     12     14     16     18     20     22     24     26     27
+  verb       +6.8   +6.3  +10.0   +6.6   +6.4   +7.8   +5.5   +5.1   -1.2    +.3    +.9   +1.6   (best rank 12 at l16)
+  mention   +.1|.2  +.1|.0 +.2|.0 1.7|1.8 2.7|2.8 2.2|1.9 2.2|1.8 1.2|1.9  .7|1.3  .8|1.0 1.7|2.2 1.6|2.1
+  last       0|-.1  .3|.3  .4|.1   .8|1.1  .2|.3   .7|.8   .2|.6  -.2|.1  -.2|-.1  0|-.1   0|.4   .2|.2
+  Mentioned answer at the mention, Ignore − Note (nats) and rank Note→Ignore (light):
+    l≤20 within ±1.7, rank 2–7 → 10–26;   l22 -7.0 (12→250);  l24 -7.1;  l26 -5.9;  l27 -3.3.  hard: l22 -5.9, l24 -5.2.
+  J1 HOLDS (as written and on C): the instruction is in J-space at the mentioned word, C +1.7–2.8 from l12 on, ~0 before.
+  J2 FAILS on C (≤ 1.1 at every layer; it held as written only through the global shift): at the last position the
+     instruction is barely readable.
+  J3 FAILS: equal visibility only to l20; from l22 the mentioned word fades from J-space at its own position under
+     Ignore by 5–7 nats.
+Reading: "ignore" is written onto "heavy" between hidden_states 10 and 12, just before the L13H10 / key effect found
+  causally. The word itself stays verbalizable through l20, then fades under Ignore from block 21–22, where the B22
+  brake and L25 readers act. So both: access changes first (mid), representation is suppressed later (late).
+  Caveat: one lens (broad n32), one verb pair, one readout; the fade could be the lens reading the brake's output.

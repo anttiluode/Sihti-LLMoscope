@@ -640,6 +640,48 @@ def probe(eng, text):
         res[task] = {k: {f: sum(r[f] for r in v) / len(v) for f in v[0]} | {"n": len(v)} for k, v in acc.items()}
     return res
 
+JLENS = "D:/anttiluode/MathematicalQualiaClaude2/runs/Qwen3-1.7B/jlens_Qwen3-1.7B_broad_n32.pt"
+
+
+def jread(eng, req):
+    """Observation only (not logged). J-lens readout head(norm(J_l h_l)) of clean residuals
+    (MathematicalQualiaClaude2 broad lens, J_l = E[sum_{p'>=p} dh_L,p'/dh_l,p]).
+    req: {"tasks": [...], "words": [...], "pos": {"name": "posmask spec"}, "layers": [...] (default 1..27)}.
+    Per task, word, position and layer: mean log-prob and mean rank over pairs and both sides."""
+    if not hasattr(eng, "J"):
+        eng.J = torch.load(JLENS, map_location=eng.dev, weights_only=False)
+    words = req["words"]
+    wid = []
+    for w in words:
+        t = eng.t.encode(w, add_special_tokens=False)
+        if len(t) != 1:
+            raise ValueError(f"word {w!r} is {len(t)} tokens")
+        wid.append(t[0])
+    wid = torch.tensor(wid, device=eng.dev)
+    layers = req.get("layers") or list(range(1, 28))
+    res = {}
+    for task in expand_tasks(req["tasks"], eng.T):
+        pairs = [p for p in (eng.setup(*x) for x in eng.T[task]) if p]
+        acc = {}
+        for P in pairs:
+            I = torch.tensor(P["ids"], device=eng.dev)
+            with torch.no_grad():
+                hs = eng.m.model(input_ids=I, use_cache=False, output_hidden_states=True).hidden_states
+                for pn, spec_ in req["pos"].items():
+                    pm = eng.posmask(spec_, P)
+                    for l in layers:
+                        h = hs[l][:, pm].float()                                 # [2, k, d]
+                        y = h @ eng.J[l].float().T
+                        lp = torch.log_softmax(eng.m.lm_head(eng.m.model.norm(y.to(eng.m.lm_head.weight.dtype))).float(), -1)
+                        sel = lp[..., wid]                                       # [2, k, W]
+                        rank = (lp.unsqueeze(-1) > sel.unsqueeze(-2)).sum(-2).float()
+                        a = acc.setdefault((pn, l), [0.0, 0.0, 0])
+                        a[0] = a[0] + sel.mean((0, 1)); a[1] = a[1] + rank.mean((0, 1)); a[2] += 1
+        res[task] = {pn: {str(l): {w: {"lp": (acc[(pn, l)][0][i] / acc[(pn, l)][2]).item(),
+                                         "rank": (acc[(pn, l)][1][i] / acc[(pn, l)][2]).item()}
+                                     for i, w in enumerate(words)} for l in layers} for pn in req["pos"]}
+    return res
+
 
 def table(res, top=None):
     cols = res.get("report", ["C"])
@@ -667,10 +709,10 @@ def serve(eng, port):
 
         def do_POST(self):
             body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
-            if self.path.startswith("/probe"):
+            if self.path.startswith("/probe") or self.path.startswith("/jread"):
                 try:
                     with gpu:
-                        code, payload = 200, probe(eng, body)
+                        code, payload = 200, (probe(eng, body) if self.path.startswith("/probe") else jread(eng, json.loads(body)))
                 except Exception as e:
                     code, payload = 400, {"error": f"{type(e).__name__}: {e}"}
                 data = json.dumps(payload).encode()

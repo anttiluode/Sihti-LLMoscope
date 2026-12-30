@@ -1,0 +1,3 @@
+{"tasks": ["light@pnote:*", "light@pignore:*", "hard@pnote:*", "hard@pignore:*"],
+ "words": [" ignore", " Ignore", " ignoring", " ignored", " disregard", " skip", " note", " Note", " notice", " noted", " heavy", " dark", " soft", " easy"],
+ "pos": {"verb": "1", "mention": "a0+a1", "last": "last"}}
