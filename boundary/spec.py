@@ -466,6 +466,8 @@ class Engine:
         """light@ignore:a0 + 'word' -> light@word:a0"""
         if not re.match(r"^[^@]+@[^:]+:[^:]+$", task):
             raise ValueError(f"from=R@{style} needs a <w>@<style>:<k> task, got {task}")
+        if style.startswith("/"):  # explicit task in another family: '/old/pnote:a0' -> old@pnote:a0 (phrase positions only)
+            return style[1:].replace("/", "@", 1)
         if ":" in style:  # full sibling: light@pignore:a1 + 'pnote:a0' -> light@pnote:a0 (another mentioned word)
             return re.sub(r"@.*$", f"@{style}", task)
         return re.sub(r"@[^:]+:", f"@{style}:", task)
@@ -518,9 +520,23 @@ class Engine:
         need = {o["src"] for ops in allruns.values() for o in ops if o["src"]}
         done, caps, out = set(), {}, {}
         for key, P2 in (ext or {}).items():  # key = "R@style"
-            if P2["n"] != P["n"] or P2["cue"] != P["cue"]:
+            cross = key.split("@")[1].startswith("/")
+            if cross:  # another family: only positions inside the shared 6-token instruction phrase may be taken
+                for ops in allruns.values():
+                    for o in ops:
+                        if key in (o["src"], o.get("base")):
+                            idx = self.posmask(o["at"], P).nonzero()
+                            if len(idx) == 0 or idx.max().item() > 5 or min(P["n"], P2["n"]) < 6:
+                                raise ValueError(f"{key}: cross-family takes need at= within positions 0..5")
+            elif P2["n"] != P["n"] or P2["cue"] != P["cue"]:
                 raise ValueError(f"{key}: sibling pair not aligned with {P['prompt']!r}")
             caps[key] = self.ext_caps(P2, runs[key.split("@")[0]]["ops"])
+            if cross:  # crop/pad the position axis to this pair's length (only positions 0..5 are ever read)
+                for sk, t in caps[key].items():
+                    u = t.new_zeros((t.shape[0], P["n"]) + tuple(t.shape[2:]))
+                    m = min(P["n"], t.shape[1])
+                    u[:, :m] = t[:, :m]
+                    caps[key][sk] = u
             done.add(key)
         lp_clean, clean_dev = None, 0.0
         a0, a1 = P["aid"]
@@ -608,6 +624,8 @@ class Engine:
                 p2 = [p for p in (self.setup(*x) for x in self.T[t2]) if p]
                 if uses_op:
                     p2 = [p for p in p2 if p["op"] is not None]
+                if key.split("@")[1].startswith("/") and p2:  # cross-family: phrase states are pair-independent
+                    p2 = [p2[i % len(p2)] for i in range(len(pairs))]
                 sib[key] = p2[:len(pairs)]
                 if len(sib[key]) != len(pairs):
                     raise ValueError(f"{t2}: {len(sib[key])} pairs for {len(pairs)} in {task}")

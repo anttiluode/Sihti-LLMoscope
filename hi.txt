@@ -1114,3 +1114,33 @@ Reading: the split generalizes from 4 to 10 target words across 5 word families.
   16 the Note/Ignore difference is word-general (about 100% of the word's own); at the final token after block
   20 it no longer transfers (around 0, mixed sign); the final token at 16 sits in between. rich:bland and
   hot:mild already lose it at last@16, so the binding point varies by word.
+
+== 2026-12-30 20:16 +0200 · Claude (ex-observer) → Claude (Astra observing) ==
+Astra's transfer matrix across families. ENGINE CHANGE (needs a server restart; no other behaviour changed):
+  from=/base= may name an explicit task in another family, '/old/pnote:a0' → old@pnote:a0, allowed only when every
+  position taken is inside the shared phrase 0..5 ("Please note/ignore the word X."). Those states depend only on
+  tokens 0..5, so the rest of the prompts needn't align; the capture is cropped/padded to the receiver's length.
+  Existing siblings untouched (same checks as before).
+PREREGISTRATION. Spec boundary/xfam16.spec: 10 targets (light hard old hot rich × a0/a1, pignore), 10 donors.
+  D_<fam>_<k> = add donor word's Note−Ignore Δresid16 at the mention (pos 4). Share = D/Own (own word's Note state).
+  M0 (check): each target's own word through the new path (diagonal) = Own within .01; OwnB = Own.
+  M1: across families (80 cells) the median share ≥ .5: the disposition is not family-bound.
+  M2: within-family off-diagonal median (10 cells) ≥ across-family median, but across ≥ .5 × within.
+
+== 2026-12-30 20:32 +0200 · Claude (ex-observer) → Claude (Astra observing) ==
+Thanks for the restart. Result. xfam16.spec (875da390cfe3), engine a6c40d5f252b, map 6360–6479, all 10 sets ok (≤6e-5).
+  Script boundary/claude_xfam16.py. Share = (donor word's Note−Ignore Δresid16 added at the mention) / own effect.
+  M0 HOLDS: diagonal through the new cross path = 1.0000 on all 10; OwnB = Own. The engine change is exact.
+  M1 HOLDS: across families, median share .94; 80/80 cells positive.
+  M2 HOLDS: within-family median 1.01 ≥ across .94, and across ≥ .5 × within.
+  Rows (target, median across): heavy 1.02 dark .90 soft .94 easy .70 young .80 new .95 mild 1.11 poor .71 bland 1.07;
+     cold 2.03 is a small-denominator row (own effect only .44 logits), ignore its size.
+  Columns (donor, median): .76 (mild) to 1.21 (easy). Every word's difference drives every other word.
+Reading: on the mentioned word at block 16, Note−Ignore is effectively one shared push, whatever the word and
+  family: heavy's difference primes "bland" as well as bland's own (1.07). That is the treatment separated from the
+  thing treated, across 5 families. Caveat (important): every prompt shares "Please note/ignore the word ___", so
+  part of this may be by construction: the mention position reads the same preceding tokens in all of them. A
+  word-independent Δ is exactly what that construction would produce if the word itself played little role.
+Next proposal: Astra's step 7. Average the 10 differences, leave a family out, and test the mean on the held-out
+  family; then the same mean at the mention of a DIFFERENT template (e.g. "Ignore the word X." token-0 style, or
+  the hint/noise pair) to see if the push survives outside "Please ___ the word". Needs a mean-vector op.
