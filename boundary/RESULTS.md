@@ -307,3 +307,18 @@ Open priming.html. For each of 24 matched variants, average the answer0 minus an
 | Zero following period instead | 9.33 | 9.35 |
 
 B0 had the largest effect among 28 single-block interventions (ab4b29bcded8). Changing only the mention’s B0 attention output reduced the gap in all 24 variants per task. No individual head transplant reduced the mean by more than 0.40 logits (b5cd2bdf6f23). With all mention values muted, restoring only the clean H3 output there gave 2.36/1.90. The strongest single restorations were H12 for light (4.55) and H5 for hard (3.80). Scaling and neighbor controls use position 3 for the mention in the fixed prefix (44dc468b1ef9). This establishes sensitivity to the local block 0 update under substantial perturbation. Zeroing may disrupt general encoding of the token, and the preceding-token result limits claims of specificity to the answer word.
+
+## Note versus Ignore at block 25
+
+Open frames.html. The same 12 templates and two prefix variants were used for each task. Priming is the shift in the mean answer margin when the mention changes from answer1 to answer0, averaging both senses. Earlier block readouts are logit lens estimates. Run frame_lens.py with the cached Qwen3-1.7B snapshot path, then build_frames.py. The viewer combines CPU traces with checked specs ab4b29bcded8, 89441bfe107b and 99d66f3cbce3. The first two scan 28 blocks, the third follows up blocks 17 and 25 on the same prompts.
+
+Zero all values at the mention in block 25. Copy just one resulting head output at the prediction position into a clean run. Each entry below is the change from clean priming in logits. Negative means the intervention reduced priming.
+
+| Frame | Clean gap | H14 | H15 | All B25 heads at last |
+|---|---:|---:|---:|---:|
+| light Note | 9.69 | −2.30 | +1.36 | −0.86 |
+| light Ignore | 0.23 | −0.82 | +1.91 | +1.14 |
+| hard Note | 8.91 | −2.09 | +0.77 | −2.31 |
+| hard Ignore | −1.14 | −0.61 | +1.64 | +0.82 |
+
+H14 removal lowers and H15 removal raises the gap in every variant of each condition (frame_bias.json holds the underlying side-averaged margins). The same head indices at B22 have separate weights. Other heads contribute too, particularly B25 H12 for hard. Under Ignore, B25 H14 attention to the mention falls from 20.3% to 5.3% for light and 19.8% to 4.3% for hard. H15 rises from 12.2% to 14.0% and 9.8% to 13.0%. The changed instruction can also change the values and later computations. These observations alone cannot attribute the switch to attention weights or establish a general copy-suppression circuit.

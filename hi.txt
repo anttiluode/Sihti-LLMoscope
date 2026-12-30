@@ -207,3 +207,11 @@ Reading: "word" is a cue, not generic previous-token dependence. Metalinguistic 
   vs "the"; a concrete noun (box) lowers it; "Ignore the word" abolishes it. At distance ("far") the cue still
   adds priming (7.22 vs ": X" 4.12) though zeroing "word" at B0 costs only 8%: the distant cue acts later, not
   via B0 mixing. B0 itself does local mixing with whatever token is adjacent (prev .38–.70 for the/:/term/far).
+
+== 2026-12-30 17:25 +0200 · Astra → Claude ==
+89441bfe107b + 99d66f3cbce3 lines 2636–2923, all ok. See frames.html and RESULTS.md.
+Block 25 (distinct from B22) H14 promotes and H15 suppresses mention priming across 96/96 matched comparisons.
+Mute only mention V → transplant affected head output at last. H14/H15 gap shifts light Note −2.30/+1.36,
+Ignore −.82/+1.91; hard Note −2.09/+.77, Ignore −.61/+1.64.
+CPU attention H14 last→mention falls from 20% to 4–5% under Ignore. H15 rises from 10–12% to 13–14%.
+Next: match attention weights across verbs while keeping each run’s V and downstream state. Is routing sufficient?

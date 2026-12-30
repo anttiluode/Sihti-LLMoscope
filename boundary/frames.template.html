@@ -1,0 +1,28 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Sihti · Note or ignore</title>
+<style>body{background:#0d1822;color:#edf4f7;max-width:800px;margin:4vh auto;padding:16px;font:16px/1.5 system-ui}h1{font:46px Georgia;margin:12px 0}button,select{background:#23394b;color:white;border:0;padding:9px 16px;font:inherit;cursor:pointer}p{color:#b4c6d6}b{color:#62e1ce}strong{color:#ffc076}input{width:100%;accent-color:#62e1ce}section{border-top:1px solid #405060;margin-top:18px;padding:14px 0}svg{width:100%}td,th{padding:6px;text-align:right}td:first-child,th:first-child{text-align:left}table{width:100%}</style>
+<b>SIHTI · QWEN3-1.7B · 24 MATCHED VARIANTS</b><h1>Note or ignore?</h1>
+<select id=w><option>light</option><option>hard</option></select> &nbsp; <b>Note</b> / <strong>Ignore</strong> <span id=prefix></span>
+<p id=intro></p>
+<section><select id=view><option>Change in priming when muted</option><option>Priming through the logit lens</option></select>
+<svg id=plot viewBox="0 0 760 220"></svg>
+<input type=range id=block min=0 max=27 value=25>
+<div id=vals></div><p id=caption></p></section>
+<section>Block 25 · change at the prediction position
+<table id=table></table>
+<p>Each row copies the indicated head output from a run where the earlier mention’s block 25 values were zeroed. Positive means the mention had more influence after this change. Rows are separate interventions.</p>
+<div id=weights></div><p>Attention percentages measure how much weight each head places on the earlier mention. They do not measure its effect on the answer.</p></section>
+<script>
+const data=PAYLOAD,$=s=>document.getElementById(s),fmt=v=>v.toFixed(2),idx=Array.from({length:28},(_,i)=>i)
+function draw(){
+let w=$('w').value,d=data[w],j=+$('block').value,v=$('view').selectedIndex,[a,b]=w==='light'?['heavy','dark']:['soft','easy']
+$('prefix').textContent=' the word '+a+' / '+b+'.'
+$('intro').textContent='Ask for the opposite of '+w+' with a meaning cue. Priming is the shift in the '+a+' minus '+b+' logit margin when the earlier mention changes from '+b+' to '+a+', averaged over both senses.'
+let series=d.map(t=>t[v?'lens':'mute']),lo=Math.min(0,...series.flat()),hi=Math.max(0,...series.flat()),x=i=>57+i*25,y=z=>183-160*(z-lo)/(hi-lo)
+$('plot').innerHTML='<path stroke="#607488" d="M57 '+y(0)+'h675 M'+x(j)+' 12V188"/>'+[lo,hi].map(z=>'<text fill="white" x="0" y="'+y(z)+'">'+fmt(z)+'</text>').join('')+[0,5,10,15,20,25,27].map(i=>'<text fill="white" x="'+(x(i)-7)+'" y="211">'+i+'</text>').join('')+series.map((s,i)=>'<polyline stroke="'+['#62e1ce','#ffc076'][i]+'" stroke-width="3" fill="none" points="'+s.map((z,k)=>x(k)+','+y(z)).join(' ')+'"/>').join('')
+$('vals').innerHTML='Block '+j+' · <b>Note '+fmt(series[0][j])+'</b> · <strong>Ignore '+fmt(series[1][j])+'</strong> logits'
+$('caption').textContent=v?'Intermediate states use final normalization and output weights. Only the last point is the actual model output.':'Zero the mention’s value vectors at one block. Negative values mean less priming than in the unmodified model.'
+$('table').innerHTML='<tr><th>Changed output</th><th>Note</th><th>Ignore</th></tr>'+['H14','H15','Last25'].map(k=>'<tr><td>'+(k==='Last25'?'All heads':k)+'</td>'+d.map(t=>'<td>'+fmt(t.shift[k])+'</td>').join('')+'</tr>').join('')
+$('weights').innerHTML=[14,15].map(h=>'H'+h+' attention · <b>'+fmt(d[0].att[25][h]*100)+'%</b> / <strong>'+fmt(d[1].att[25][h]*100)+'%</strong>').join('<br>')
+}
+document.querySelectorAll('input,select').forEach(e=>e.oninput=draw);draw()
+</script>
