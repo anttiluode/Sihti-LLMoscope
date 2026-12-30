@@ -1,0 +1,2 @@
+task light@word:*, light@ignore:*, light@pnote:*, light@pignore:*, hard@word:*, hard@ignore:*, hard@pnote:*, hard@pignore:*
+heads L25.H14, L25.H15, L22.H7

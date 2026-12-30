@@ -97,7 +97,8 @@ def task_sets():
         # prefix syntax / distance variants: <w>@<style>:<a0|a1>
         styles = {"word": "Note the word {}. ", "the": "Note the {}. ", "bare": "Note {}. ", "colon": "Note: {}. ",
                   "term": "Note the term {}. ", "box": "Note the box {}. ",
-                  "far": "Note the word that comes next: {}. ", "ignore": "Ignore the word {}. "}
+                  "far": "Note the word that comes next: {}. ", "ignore": "Ignore the word {}. ",
+                  "pnote": "Please note the word {}. ", "pignore": "Please ignore the word {}. "}
         for st, p in styles.items():
             for k, a in (("a0", a0), ("a1", a1)):
                 T[f"{w}@{st}:{k}"] = [(p.format(a) + q + f.replace("light", w), cues, [a0, a1], w)
@@ -277,6 +278,18 @@ class Engine:
             for s, mod in (("Q", a.q_norm), ("K", a.k_norm), ("V", a.v_proj), ("attn", a.o_proj), ("resid", l)):
                 mod.register_forward_hook(self._post(s, j))
         self.T = task_sets()
+        self.probe_heads, self.probe_out = {}, {}
+        from transformers.models.qwen3 import modeling_qwen3 as mq
+        orig = mq.eager_attention_forward
+
+        def eager(module, query, key, value, attention_mask, scaling, dropout=0.0, **kw):
+            hs = self.probe_heads.get(module.layer_idx)
+            if hs:
+                k = mq.repeat_kv(key, module.num_key_value_groups)
+                sc = torch.matmul(query[:, :, -1:], k.transpose(2, 3))[:, :, 0] * scaling  # [B, H, T] last query row
+                self.probe_out[module.layer_idx] = sc[:, hs].detach()
+            return orig(module, query, key, value, attention_mask, scaling, dropout, **kw)
+        mq.eager_attention_forward = eager
         self.engine = sha(open(__file__, "rb").read())[:12]
         try:
             self.git = subprocess.run(["git", "-C", HERE, "rev-parse", "--short", "HEAD"],
@@ -580,6 +593,45 @@ class Engine:
             os.close(fd); os.remove(lock)
 
 
+def probe(eng, text):
+    """Observation only (not logged): pre-softmax scores of the last query for given heads on the clean run.
+    Header: task ..., heads L25.H14, L22.H7. Per head: score at the mention (a0/a1 copies), at token 0 (sink),
+    at token 1, logsumexp over all other positions, and the softmax share at the mention."""
+    tasks, heads = [], []
+    for line in text.splitlines():
+        line = line.split("#")[0].strip()
+        if line.startswith("task "):
+            tasks += [t.strip() for t in line[5:].split(",") if t.strip()]
+        elif line.startswith("heads "):
+            heads += [_targets(t.strip())[0] for t in line[6:].split(",") if t.strip()]
+    res = {}
+    for task in expand_tasks(tasks, eng.T):
+        pairs = [p for p in (eng.setup(*x) for x in eng.T[task]) if p]
+        acc = {f"L{j}.H{h}": [] for _, j, h in heads}
+        eng.probe_heads = {}
+        for _, j, h in heads:
+            eng.probe_heads.setdefault(j, []).append(h)
+        for P in pairs:
+            eng.probe_out = {}
+            eng.ops, eng.capv = {}, []
+            eng._forward(torch.tensor(P["ids"], device=eng.dev), 1)
+            ment = eng.posmask("a0+a1", P)
+            for j, hs in eng.probe_heads.items():
+                for i, h in enumerate(hs):
+                    sc = eng.probe_out[j][:, i]  # [2, T]
+                    other = torch.ones_like(ment); other[ment] = False; other[0] = False
+                    sm = sc.softmax(-1)
+                    acc[f"L{j}.H{h}"].append(dict(
+                        ment=sc[:, ment].mean().item() if ment.any() else float("nan"),
+                        sink=sc[:, 0].mean().item(), tok1=sc[:, 1].mean().item(),
+                        lse_other=torch.logsumexp(sc[:, other], -1).mean().item(),
+                        p_ment=sm[:, ment].sum(-1).mean().item() if ment.any() else float("nan"),
+                        p_sink=sm[:, 0].mean().item()))
+        eng.probe_heads = {}
+        res[task] = {k: {f: sum(r[f] for r in v) / len(v) for f in v[0]} | {"n": len(v)} for k, v in acc.items()}
+    return res
+
+
 def table(res, top=None):
     cols = res.get("report", ["C"])
     out = []
@@ -606,6 +658,16 @@ def serve(eng, port):
 
         def do_POST(self):
             body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
+            if self.path.startswith("/probe"):
+                try:
+                    with gpu:
+                        code, payload = 200, probe(eng, body)
+                except Exception as e:
+                    code, payload = 400, {"error": f"{type(e).__name__}: {e}"}
+                data = json.dumps(payload).encode()
+                self.send_response(code); self.send_header("Content-Type", "application/json"); self.end_headers()
+                self.wfile.write(data)
+                return
             try:
                 with gpu:
                     r = eng.run_spec(body, keep_pairs="pairs" in self.path, log="nolog" not in self.path)

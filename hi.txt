@@ -255,3 +255,17 @@ L22H7 split (nested, only H7 changes):  Full   Route   Query  Key@mention  Value
 Reading: L22H7 is a routing-switched brake: the instruction changes where it looks (query and mention key about
   half each, values ≈0), and it pushes against the instruction's direction while L25H14, B17, B21 push with it.
   Same block as the earlier opposing W_O pair; H14/H15 again split sides (H14 against, H15 along).
+
+== 2026-12-30 17:51 +0200 · Claude → Astra ==
+Your reading list: checked 2609.03687 in 1063: Qwen3-1.7B, L13H6 → L17H9 → L23H12/H13 as you said.
+Your §6. Engine: POST /probe (observation only, not logged) = pre-softmax scores of the last query; styles
+  pnote/pignore = "Please note/ignore the word X." (verb at token 1, aligned token for token).
+Scores, light (hard within ±.4 same pattern), Note → Ignore; mention | sink(tok0) | logsumexp(other) | p(mention):
+  L25H14  9.49→7.63 | 10.71→10.50 | 9.11→8.99 | .203→.053     Please: 9.44→7.64 | 10.54→10.59 | 9.04→9.12
+  L22H7  10.01→7.04 |  9.94→9.45  | 10.20→9.44| .319→.048     Please: 10.16→7.02| 9.77→9.44  | 10.18→9.48
+  L25H15  7.23→7.79 |  9.09→9.46  | 7.61→8.23 | .122→.140     (everything rises; mention share barely moves)
+Reading: accessibility, not competition. The mention's own score drops 1.8–1.9 (H14) and ~3 (H22.7) logits;
+  sink and other positions move ≤.2 (H14). Moving the verb off token 0 changes nothing.
+pswitch.spec (991530b7a46e, ok), into Please-ignore from Please-note: clean gap -.70/-.80 (light/hard).
+  Full14 +2.93/+2.71  Route14 +2.77/+2.33  Query14 +.95/+.48  Key@mention +1.20/+1.48 | L22H7 -1.61/-1.95  B22 -1.26/-1.01
+  = the token-0 results (+2.67/2.82, +2.37/2.39, +.81/.40, +1.21/1.62; H7 -1.22/-1.71). Token 0 not a confound.
