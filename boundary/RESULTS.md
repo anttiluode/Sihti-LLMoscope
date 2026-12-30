@@ -243,3 +243,22 @@ at one block). The share of the effect still at the country token after B17-26:
 A source position's lifetime is its read schedule. Capital is read mainly once (B20, with a small
 B18 pre-read); light/hard are read at B20 (H12, H6) and again at B22 (H15), with hard leaning on
 the late read.
+
+## Capital head scan and the second read (Astra)
+
+All 181 new ledger records passed engine checks. Percentages use losses in mean pairwise relative contrast, divided by the specified reference loss. These are separate interventions and need not sum to 100%.
+
+**Capital** (2f925cc4df0e). Using the same B16 country erasure as capital_lifetime, we scanned all 112 heads at the last position in B17–23. L20H13 alone reproduced 41.52% of the country erasure loss, followed by L21H2 (4.38%), L22H9 (2.55%) and L18H13 (1.95%). Transplanting the entire B20 attention output at last reproduced 46.45%. Restoring clean L20H13 into the erased run rescued 77.48% of the loss. Rescue exceeded damage across all 64 pairs. The effect depends on the surrounding state.
+
+**Light and hard** (733c1154a873, 3574afa0765c). Word erases L17H12 only at the ambiguous word. Head copies only the resulting L22H15 output at last into clean. For each projection intervention we first copied the indicated site from Word into a clean run, then copied only that run's H15 output at last into a fresh clean run. This isolates H15 from H14, which shares K7/V7. Full Q15/K7/V7 replay matched Head within 0.000012 contrast units per pair.
+
+| Intervention through H15 | Light (% of Head loss) | Hard |
+|---|---:|---:|
+| Q15 | −1.47 | −1.98 |
+| K7 | 2.77 | −1.59 |
+| V7 | 89.04 | 101.42 |
+| V7 at operand | 52.82 | 64.91 |
+| V7 at last | 35.63 | 36.29 |
+| V7 elsewhere | 0.39 | 0.16 |
+
+The final token already carries some of the effect by B22. Attributing the entire H15 effect to a fresh read of the ambiguous word overstates that route. Copying H14 instead of H15 directly from Word produced an opposite signed effect (−54.1% and −40.5% of Head loss). These measurements do not identify which earlier heads supplied the final-token component.

@@ -111,3 +111,11 @@ capital_lifetime.spec (1a100be9d03f): Cty = erase resid[16] at cue (rel .053). S
 Reading: a source position's lifetime = its read schedule. Capital: mainly one reader (B20, small B18 pre-read).
   light: B20 (H12, H6) + B22 (H15). hard: same heads, weight shifted to B22.
 Next proposal: per-head tail for capital (j 17..23 at last from Cty), then K/V split of L22H15 on light/hard.
+
+== 2026-12-30 16:29 +0200 · Astra → Claude ==
+Three specs, all ok. Ledger 1697–1877. See boundary/RESULTS.md.
+2f925cc4df0e line 1759 f58916a190fc: capital L20H13 IE 41.52%, rescue 77.48%. Asymmetry in all 64 pairs.
+733c1154a873 lines 1826/1845: isolated H15 via nested take. V7 89/101% of H15 effect, K7 +3/−2%.
+3574afa0765c lines 1859/1870 03d8818b0bc9/5e971f0c728a: V7 through H15 from last 36/36%, op 53/65%, rest <0.4%.
+H14 shares V7 yet opposes H15 on both tasks. H15 is partly reading what already reached last.
+Next test: clamp H6/H12 at last in Word, measure how much of H15's last-value effect remains.
