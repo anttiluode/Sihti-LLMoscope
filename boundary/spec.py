@@ -26,7 +26,7 @@ OPS
   scale(T.., k, at=P)
   copy(Lj.Xa, to=Lj.Xb, at=P)  within the run, slice b := slice a (same site and block); with shared
                              K/V, copy(L22.H15, to=L22.H14) gives H14 H15's attention, keeping H14's W_O
-POS  all (default) last cue op mid suffix <int> (negative = from end); join with +; ~P complement
+POS  all (default) last cue op mid suffix a0 a1 (earlier copies of an answer token) <int> (negative = from end); join with +; ~P complement
 Ops apply in the order written; within a block the order is q/k/v inputs, Q/K/V slices, heads,
 attn, mlp, resid.
 
@@ -84,6 +84,13 @@ def task_sets():
     T["opp"] = [(f, [A, B], [a, b], None) for f in OPP_FRAMES for A, B, a, b in OPP_PAIRS]
     T["syn"] = [(f, [A, B], [a, b], None) for f in SYN_FRAMES for A, B, a, b in SYN_PAIRS]
     T["capital"] = [(f, [A, B], [a, b], None) for f in CAP_FRAMES for A, B, a, b in CAP_PAIRS]
+    # answer-token repetition in a neutral prefix (copy-suppression test); cue and frame unchanged
+    for w, cues, (a0, a1) in [("light", ["weight", "brightness"], ["heavy", "dark"]),
+                              ("hard", ["texture", "difficulty"], ["soft", "easy"])]:
+        pre = {"none": "", "a0": f"Note the word {a0}. ", "a1": f"Note the word {a1}. ",
+               "both": f"Note the words {a0} and {a1}. ", "ctl": "Note the word table. "}
+        for k, p in pre.items():
+            T[f"{w}@{k}"] = [(p + q + f.replace("light", w), cues, [a0, a1], w) for f in frames for q in ["", "Now "]]
     return T
 
 
@@ -354,6 +361,11 @@ class Engine:
                 pm[P["cue"] + 1:n - 1] = True
             elif part == "suffix":
                 pm[P["cue"] + 1:] = True
+            elif part in ("a0", "a1"):  # earlier occurrences of an answer token (not the last position)
+                tok = P["aid"][int(part[1])]
+                for i in range(n - 1):
+                    if P["ids"][0][i] == tok and P["ids"][1][i] == tok:
+                        pm[i] = True
             else:
                 pm[int(part)] = True
         return pm

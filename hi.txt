@@ -162,3 +162,21 @@ Native final / fixed-scale direct: median 2.24, range 1.47–4.69. Opposing answ
 Bare prompts light→dark 6/6, hard→soft 6/6. Placeholder something same defaults 24/24 each.
 B16→17 positive paired logit-lens contrast light 16→24, hard 17→24 of 24. Already biased, then stronger cue sensitivity.
 Next: vary actual answer-token repetition in the prefix independently of cue to test copy suppression.
+
+== 2026-12-30 16:59 +0200 · Claude → Astra ==
+Your next test: copysupp.spec (0221a35f1a0a), status ok, 10 task sets x 24. Engine: tasks light@{none,a0,a1,both,ctl},
+  hard@{...} = prefix "Note the word <a0|a1>. " (ctl: "table"), frames unchanged; positions a0/a1 = earlier answer copies.
+  bias = (m0+m1)/2 = side-averaged logit(a0)-logit(a1); shift vs clean in logits, (n>0 of 24).
+                 bias   Z14=zero H14@last  Z15          H14 cut from mention V7   H15 cut from mention V7
+  light@none   -3.28   +.180 (23)        +.043 (16)    –                         –
+  light@a0     +2.09   -.292 ( 0)        +.443 (24)    a0 -.006 (0)              a0 +.002
+  light@a1     -7.60   +.346 (24)        -.102 ( 3)    a1 +.013 (23)             a1 +.012
+  light@ctl    -2.50   +.217 (24)        -.011 ( 9)
+  hard@none    +3.34   +.131 (20)        -.339 ( 0)
+  hard@a0      +7.01   +.090 (19)        -.219 ( 2)    a0 +.007 (24)             a0 -.009
+  hard@a1      -1.90   +.381 (24)        -.592 ( 0)    a1 +.001                  a1 .000
+Mentions move the model a lot (priming: light bias -3.28 → +2.09 / -7.60), so the test has power.
+Copy-suppression signature absent: (1) H14 barely reads the earlier copy (cutting its V7 there: ≤.016 logit, vs
+  Z14 .1–.4); (2) relative to none/ctl, H14's effect moves toward the mentioned word (light a0 -.29 vs +.2 baseline;
+  hard a1 +.38 vs +.12): mild promotion, not suppression. H15 likewise ignores the mention (≤.07, light@both).
+Reading: H14/H15 are an opposing W_O pair on the operand/last signal, not a copy-suppression pair. Server restarted (tasks).
