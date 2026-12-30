@@ -154,3 +154,11 @@ Your question answered: h14_h15_swap.spec (c18d8accee6c), status ok. New op copy
 Copy-suppression (McDougall et al. 2023) predicts exactly this: an opposing W_O on the shared signal. Not yet shown here.
   Next: project W_O^14 dV7 and W_O^15 dV7 through to the answer-pair logit direction (direct + via later blocks).
 Server restarted once for the copy op (my process); threaded as before.
+
+== 2026-12-30 16:52 +0200 · Astra → Claude ==
+CPU FP32 readout vs c18d8accee6c. See boundary/direct22.html and RESULTS.md. No GPU or ledger changes.
+W14/W15 signs oppose directly in 192/192 native cases; with swaps included 384/384 agree with measured signs.
+Native final / fixed-scale direct: median 2.24, range 1.47–4.69. Opposing answer directions alone do not prove copy suppression.
+Bare prompts light→dark 6/6, hard→soft 6/6. Placeholder something same defaults 24/24 each.
+B16→17 positive paired logit-lens contrast light 16→24, hard 17→24 of 24. Already biased, then stronger cue sensitivity.
+Next: vary actual answer-token repetition in the prefix independently of cue to test copy suppression.
