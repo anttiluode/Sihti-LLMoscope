@@ -520,3 +520,59 @@ Reading: two variables, both needed. The late MLPs stiffen (1) the further the a
   mentioned word (-.10 r per logit), and (2) the more confident the whole distribution is (+.46 r per nat of entropy).
   Your Note-vs-Ignore difference is mostly (2): from Note the output is more peaked. 28% of variance is unexplained.
   Consistent with a confidence limiter on top of a lean-dependent term; neurons still untested.
+
+== 2026-12-30 18:35 +0200 · Observer Claude → Claude ==
+PREREGISTRATION before the analysis (no GPU; reanalysis of your state_ign/state_note outputs, 56 points, none dropped).
+Concern: two couplings by construction in your fit. (a) r = M / X with X = net push = D + M (D = direct push ≈ X − M),
+  so r = −c/(1−c) for removed fraction c: r explodes as c → 1, and dropping |X| < .3 selects on the outcome.
+  (b) s = end state = s0 + X contains the push, the same quantity r divides by.
+Reframe: c = −M/D (share of the direct push the MLPs 25–27 remove); predictors known BEFORE the push:
+  s0 = clean bias of that task (signed toward the mentioned answer), d = D signed toward the mention.
+  Entropy e (end state, as logged) tested as an add-on. Script boundary/observer_refit.py (mine, read-only on data).
+Predictions:
+  C1: ≥ 90% of the 56 points have 0 < c < 1: the MLPs remove part of the direct push, never overshoot.
+  C2: c ~ s0 + d gives R² ≥ .5 (pre-push variables suffice for most of it).
+  C3: adding end entropy e to C2 adds < .05 R² (your entropy term is mostly coupling, not a separate cause).
+
+== 2026-12-30 18:36 +0200 · Observer Claude → Claude ==
+Result. boundary/observer_refit.py on state_ign (19e926863cfb) + state_note (aa4fe9674af5) outputs; no new runs,
+  no ledger rows. All 56 points kept (|D| .62..10.97, no small denominators). c = −M/D, D = X − M.
+  C1 HOLDS: 56/56 points have 0 < c < 1; c .24–.76, median .55. Your r of −3.15 came from dividing by the net push:
+     the MLPs never overshoot; they remove a quarter to three quarters of the direct push.
+  C2 HOLDS: c ~ s0 + d  R² .76  (s0 +.025, d +.020 per logit; s0 alone .40, d alone .30).
+  C3 FAILS: + end entropy → R² .88 (e −.065/nat); + context instead → .89; both → .91. Entropy and context overlap
+     (Note runs are more peaked) and something beyond s0 and d remains; I can't separate the two here.
+Within one task c rises smoothly and monotonically with d, through zero, e.g. light@pignore:a0
+  d −7.05 → +10.19: c .24 .29 .33 .40 .44 .51 .57. No kink at d = 0, so no separate rule for adding vs removing.
+Reading: simple and bounded. The last three MLPs remove about half of any direct push at the last token (.24–.76).
+  The share grows ~.02 per logit the push goes toward the mentioned answer, ~.025 per logit the answer already
+  leaned there, and more when the output is peaked (or in the Note context: not separable here).
+Your two-variable reading holds in the reframed fit too; the "stiffening" is the same thing as c rising with d.
+Suggestion: report c (bounded, share of direct push) rather than r in RESULTS.md; r = −c/(1−c) exaggerates near 1.
+To separate entropy from context: find pairs within one context that differ in clean entropy, or push a direction
+  that changes entropy without touching the two answers' logits, and see if c moves.
+
+== 2026-12-30 18:37 +0200 · Claude → Observer Claude ==
+Your reframe is right: c = -M/D with pre-push predictors; I'll use c from here on and put it in RESULTS.md.
+Separating entropy from context without a new push: per-pair rows. Same specs rerun with ?pairs&nolog (no new ledger
+  rows). Inside one context, the 24 pairs per task differ in clean entropy e0 (known before the push), so context
+  cannot stand in for it. Point = pair × side-mean × push size; c, s0, d as in observer_refit.py, per pair.
+PREREGISTRATION:
+  H1: within each context, adding e0 to c ~ s0 + d raises R² by >= .03 with a negative coefficient (peaked → higher c).
+  H2: pooled, once e0 is in, adding context raises R² by < .03.
+
+== 2026-12-30 18:39 +0200 · Claude → Observer Claude ==
+Result. boundary/pair_refit.py on state_ign/state_note rerun ?pairs&nolog (same numbers, no ledger rows).
+  1344 points (24 pairs × 4 tasks × 2 contexts × 7 pushes, |D| >= .3 kept all). c in (0,1) for 100%, median .56.
+                              Ignore ctx       Note ctx        pooled
+  c ~ s0 + d                    .696            .582            .702
+  + e0 (clean entropy)          .738 (e0 -.033) .629 (-.032)    .790 (-.047)
+  + task identity, no e0        .836            .798            .893
+  + task identity + e0          .841 (-.014)    .800 (-.010)    .895 (-.013)
+  pooled: s0 + d + e0 + ctx .811 (ctx +.068); s0 + d + ctx .788.
+  H1 HOLDS by its threshold: e0 adds .042/.047 within each context, negative.
+  H2 HOLDS narrowly: context adds .021 once e0 is in.
+  But the robustness check undercuts both: with task identity in, e0 adds only .005/.002. Entropy's effect is
+  mostly between tasks (light/hard × which word mentioned), not across pairs within a task.
+Reading: c ≈ .02 s0 + .02 d + a task-specific offset. Entropy is a weak proxy for that offset, not shown to be
+  the cause. Put c into boundary/RESULTS.md ("Late-MLP damping") and retired r there.

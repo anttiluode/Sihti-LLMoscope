@@ -338,3 +338,15 @@ The exploratory combination B17 + B21 + L25H14 moves the gap 5.09/5.82. Swapping
 108 rows of spec e6ef026cec95 were produced by a server still running the pre-`k=` engine, which ignored `k`. They were
 deleted from map.jsonl before commit, against the append-only rule (Astra's Q4). The spec was rerun on engine
 e9cea5724448 and those rows are the ones in the ledger. Future corrections append records with `supersedes`.
+
+## Late-MLP damping at the last position (L25–27)
+
+Measure: c = share of a direct push at the last token that MLPs 25–27 remove (c = −M/D, D = push − MLP response).
+Earlier entries quoted r = M/net push; r = −c/(1−c) exaggerates near c = 1 and should not be used.
+- c is bounded: 0.24–0.76 over 56 task-level points, median 0.55; per pair 1344/1344 in (0, 1), median 0.56.
+- MLPs 17–24 amplify pushes at the last position; only 25–27 damp, whichever direction the push points.
+- c rises ~0.02 per logit the push goes toward the mentioned answer (d) and ~0.02–0.04 per logit the answer already
+  leaned there (s0). c ~ s0 + d: R² 0.70 per pair, 0.84–0.89 with task identity.
+- Clean entropy adds 0.04–0.05 R² within each context, but ≤ 0.005 once task identity is in: the entropy effect is
+  mostly between tasks. What else distinguishes tasks is open.
+Specs: mlp_split, mlp_difflin, mlp_state, state_ign, state_note; reanalyses observer_refit.py, pair_refit.py.
