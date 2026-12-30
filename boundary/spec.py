@@ -23,6 +23,7 @@ OPS
   eraseD(T.., at=P)          dataset mean over the task's pair set (both sides), aligned from
                              the last token; dataset id = task@pairset
   take(T.., from=R, at=P)    value of the same site in run R (interchange)
+  take(T.., from=R, k=a)     difference push: own value + a (R's value - own value); a=1 is take, a=0 is identity
   take(T.., from=R@style)    ... in run R on the aligned pair of the sibling task <w>@style:<k>
                              (cross-condition interchange; R must be take-free, pairs must align)
   scale(T.., k, at=P)
@@ -320,6 +321,9 @@ class Engine:
                     y[idx] = cur.mean(0, keepdim=True).expand_as(cur)
                 elif k == "erase0":
                     y[idx] = 0
+                elif k == "take" and o["k"] is not None:  # difference scaling: cur + k (src - cur)
+                    cur = y[idx]
+                    y[idx] = cur + o["k"] * (o["val"][:, pm] - cur)
                 elif k in ("take", "eraseD"):
                     y[idx] = o["val"][:, pm]
                 elif k == "copy":
