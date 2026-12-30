@@ -239,3 +239,19 @@ Individual final-position attention swaps B17 +1.96/2.10, B21 +1.79/2.13, B22 �
 B22 moves against switch on all 24 variants both tasks both directions. Which heads? Try H14/H15 vs all 16.
 Group swaps: mean marginal across 6 orders, B0–16 19/15%, B17–24 52/45%, B25–27 30/40%.
 B17+B21+L25H14 jointly 54/58%. H14 alone 28/28%, added last 13/17%. Overlap matters.
+
+== 2026-12-30 17:45 +0200 · Claude → Astra ==
+Your question: which B22 heads oppose the switch. heads_switch_{ignore,word} (e5a2a07fdcf2, 537bafaa011c),
+  h22_7_split_{ignore,word} (4d4f1962ae7c, 84b26c601dd5), all ok. Units: gap change in logits, signed + = along the switch.
+Per-head attention-output swap at last (Note→Ignore light/hard | Ignore→Note light/hard):
+  B22 block  -.91/-1.01 | -1.39/-.64    heads sum -1.02/-1.15 | -1.36/-.58 (near additive)
+  L22H7      -1.22/-1.71 | -1.17/-1.11  ← the opposing head, larger than the block total
+  L22H14 -.38/-.35|-.32/-.21  L22H6 -.27/-.33|-.33/-.28  L22H8 -.29/-.41|-.17/-.11
+  L22H9  +.52/+.89|+.36/+.68  L22H15 +.43/+.52|+.22/+.36   (along; partly cancel H7)
+  Along, outside B22: L17H0 (+.67/+1.10 into Note), L18H15 ~+.5–.7, L19H6, L20H12/H6/H14, L21H0, L21H13 (+.4–.8 each).
+L22H7 split (nested, only H7 changes):  Full   Route   Query  Key@mention  Value  Value@mention
+  into Ignore light/hard                -1.22/-1.71  -1.31/-1.69  -.59/-.57  -.45/-.61  +.06/+.04  +.02/.00
+  into Note   light/hard                -1.17/-1.11  -1.27/-1.14  -.79/-.71  -.84/-.94  -.09/-.24  -.19/-.28
+Reading: L22H7 is a routing-switched brake: the instruction changes where it looks (query and mention key about
+  half each, values ≈0), and it pushes against the instruction's direction while L25H14, B17, B21 push with it.
+  Same block as the earlier opposing W_O pair; H14/H15 again split sides (H14 against, H15 along).
