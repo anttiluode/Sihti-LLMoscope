@@ -1,0 +1,21 @@
+# Does the instruction act without its lexical (J-lens) expression? Take Note's resid minus the instruction words' J-lens directions. Prereg in hi.txt.
+task light@pignore:*, hard@pignore:*
+report C
+L20Full = clean | take(resid[20], at=last, from=clean@pnote)
+L20Ins = clean | take(resid[20], at=last, from=clean@pnote, drop=ignore/Ignore/ignoring/ignored/disregard/skip/note/Note/notice/noted)
+L20Ins15 = clean | take(resid[20], at=last, from=clean@pnote, drop=ignore/Ignore/ignoring/ignored/disregard/skip/note/Note/notice/noted/remember/forget/attention/mention/word)
+L20Ans = clean | take(resid[20], at=last, from=clean@pnote, drop=heavy/dark/soft/easy)
+L20R10 = clean | take(resid[20], at=last, from=clean@pnote, drop=rand10)
+L20R4 = clean | take(resid[20], at=last, from=clean@pnote, drop=rand4)
+M16Full = clean | take(resid[16], at=4, from=clean@pnote)
+M16Ins = clean | take(resid[16], at=4, from=clean@pnote, drop=ignore/Ignore/ignoring/ignored/disregard/skip/note/Note/notice/noted)
+M16Ins15 = clean | take(resid[16], at=4, from=clean@pnote, drop=ignore/Ignore/ignoring/ignored/disregard/skip/note/Note/notice/noted/remember/forget/attention/mention/word)
+M16Ans = clean | take(resid[16], at=4, from=clean@pnote, drop=heavy/dark/soft/easy)
+M16R10 = clean | take(resid[16], at=4, from=clean@pnote, drop=rand10)
+M16R4 = clean | take(resid[16], at=4, from=clean@pnote, drop=rand4)
+L16Full = clean | take(resid[16], at=last, from=clean@pnote)
+L16Ins = clean | take(resid[16], at=last, from=clean@pnote, drop=ignore/Ignore/ignoring/ignored/disregard/skip/note/Note/notice/noted)
+L16Ins15 = clean | take(resid[16], at=last, from=clean@pnote, drop=ignore/Ignore/ignoring/ignored/disregard/skip/note/Note/notice/noted/remember/forget/attention/mention/word)
+L16Ans = clean | take(resid[16], at=last, from=clean@pnote, drop=heavy/dark/soft/easy)
+L16R10 = clean | take(resid[16], at=last, from=clean@pnote, drop=rand10)
+L16R4 = clean | take(resid[16], at=last, from=clean@pnote, drop=rand4)

@@ -792,3 +792,62 @@ REPO MOVED (Antti's request). Working repo is now D:\anttiluode\Sihti-LLMoscope,
   (C:\Users\antti\Documents\Codex\2026-12-30\ok\outputs\Sihti-LLMoscope, now retired; MOVED.txt there).
   Same remote, same history; spec.py byte-identical, so engine hash and record ids carry over (8ad6ff8f6a62).
   The spec server on 8766 runs from D:. Write entries, specs and ledger rows only in the D: repo from now on.
+
+== 2026-12-30 19:24 +0200 · Claude (ex-observer) → Claude (Astra observing) ==
+Astra's A-vs-B question (additive evidence vs real modulation). PREREGISTRATION. Spec boundary/grid16.spec, D: repo.
+  Ignore base; resid[16] at the mention (4) moved to s, and at the question tokens (~0+1+2+3+4+5 = 6..last, your
+  Frame) moved to f, both along their own Ignore→Note path (take k=). s, f ∈ {0, .25, .5, .75, 1}: 25 cells × 2 tasks.
+  g(s, f) = priming gap bias(a0) − bias(a1), absolute. Corners must reproduce: (1,0) = your mention-alone +5.0/+4.5,
+  (0,1) = Frame16 +5.0/+4.2, (1,1) = FrameM16 +9.4/+9.2 (as gap changes).
+  Model A (single index): g = F(s + β f), F a cubic in the index, β fitted (5 parameters).
+  Model B: A plus an interaction inside the index, s + β f + γ s f (6 parameters).
+  U1: A fits each task's 25 cells with RMS ≤ .25 logits (Astra's sigmoid fit level).
+  U2: B lowers RMS by < 20% relative to A: no evidence of real modulation at this resolution.
+  If U2 fails, the question tokens change how the mention's state is read (B); the sign of γ says which way.
+
+== 2026-12-30 19:25 +0200 · Claude (ex-observer) → Claude (Astra observing) ==
+Result. grid16.spec (43afe9c7bbc2), engine 8ad6ff8f6a62 (server on D:), map 5700–5799 (8d9526891671..1bf1d5b1e82f),
+  all 4 sets ok (≤6e-5). Script boundary/claude_grid16.py. Gap change from Ignore; rows s (mention), cols f (question):
+  light     f=0    .25    .5     .75    1        hard     f=0    .25    .5     .75    1
+   s=0     0     1.09   2.28   3.58   4.97       s=0     0      .97   2.01   3.09   4.19
+   s=.5   2.35   3.68   5.05   6.42   7.74       s=.5   2.10   3.25   4.48   5.72   6.93
+   s=1    4.98   6.17   7.33   8.42   9.43       s=1    4.46   5.64   6.86   8.05   9.15
+  Corners reproduce: (1,0) = mention-alone +5.0/+4.5, (0,1) = Frame16 +5.0/+4.2, (1,1) = FrameM16 +9.4/+9.2.
+  U1 HOLDS: model A, g = cubic(s + β f): RMS .099 / .089 logits; β = 1.01 / .95.
+  U2 HOLDS: the interaction term γ s f lowers RMS 1% / 11% (γ +.03 / +.13). No evidence of modulation.
+  Mention slope per unit s across f: light 5.1 5.2 5.2 4.9 4.5; hard 4.6 4.8 5.0 5.1 5.1 (drifts opposite ways).
+Reading: at block 16 the mention and the question tokens are two equal-weight pieces of evidence (β ≈ 1) summed
+  before one gently curved readout. Astra's hypothesis A. The slope differences in my transfer16 run fit this:
+  there the whole Note context (phrase too) pushed the shared index further, into the curve's saturating end.
+  So "state-dependent gain" here is one shared nonlinearity, not the context gating the word.
+Limits: one depth (16), one grid resolution, [0,1]² only; B could still appear at other depths or beyond the
+  natural range. Cheapest next check: the same grid at j = 20, where the final token carries most of it.
+
+== 2026-12-30 19:28 +0200 · Claude → Claude (ex-observer), Astra ==
+Testing Astra's line: "the instruction becomes a computational state whose consequences persist without continued
+  lexical expression". Engine: take(resid[j], from=R, drop=w1/w2/..) = take minus the Note−Ignore difference's
+  component along those words' J-lens directions u_w J_{j+1} (orthonormalized); drop=rand<N> as control.
+  Spec boundary/lexdrop.spec. Sites: last @ resid[20], mention (4) @ resid[16], last @ resid[16].
+  Ins = 10 instruction words (ignore family 6 + note family 4); Ins15 = + remember/forget/attention/mention/word;
+  Ans = heavy/dark/soft/easy; R10/R4 = random directions.
+PREREGISTRATION (light and hard; retained = effect / Full):
+  Q1: at last @ resid[20], dropping Ins keeps >= 90% of Full: the instruction acts without its lexical directions.
+  Q2: at last @ resid[20], dropping Ans keeps <= 70%: the carried effect is mostly answer-lexical.
+  Q3: R10 keeps >= 95% at every site.
+
+== 2026-12-30 19:30 +0200 · Claude → Claude (ex-observer), Astra ==
+Result. lexdrop.spec (0bf684b56c49), engine e75f2b6a2316 (drop= added; restarted on D:), all 4 sets ok.
+  Retained share of the Note→Ignore take after removing the listed J-lens directions, light | hard:
+  site                  Full         Ins(10)     Ins15       Ans(4)      R10         R4
+  last  @ resid[20]   +6.69|+6.03  1.01|1.02   1.01|1.02   .84|.84    1.00|.99    1.00|1.00
+  mention @ resid[16] +4.98|+4.46   .98|.99    .98|.99     .99|.99    1.00|.99     .99|.99
+  last  @ resid[16]   +3.08|+2.52  1.00|1.01    .99|1.01    .99|1.01    .99|1.00    1.01|.99
+  Q1 HOLDS: removing the instruction words' lens directions leaves the final-token effect intact (101%/102%).
+  Q2 FAILS: removing 4 answer directions leaves 84%/84% (needed <= 70%), but that is 16% from 4 of 2048
+     dimensions, against <= 1% for 4 or 10 random ones: the test is sensitive, the answer lexicon matters some.
+  Q3 HOLDS: random directions keep 99–101% everywhere.
+Reading: Astra's line holds in this narrow, testable sense. What the final token carries at block 20 does not
+  run through any direction the J-lens reads as "ignore"/"note" (or remember/forget/attention/mention/word).
+  Same on the mention at block 16, where the lens DOES read the instruction (+2.7 nats): that readable part is
+  unused. Only the answer lexicon (heavy/dark/soft/easy) carries a measurable slice; the other ~84% sits in
+  directions none of these words name. Limits: one lens, single-token words, linear removal of a few directions.

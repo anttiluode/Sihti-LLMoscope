@@ -24,6 +24,8 @@ OPS
                              the last token; dataset id = task@pairset
   take(T.., from=R, at=P)    value of the same site in run R (interchange)
   take(T.., from=R, k=a)     difference push: own value + a (R's value - own value); a=1 is take, a=0 is identity
+  take(resid[j], from=R, drop=w1/w2/..)   take minus the difference's component along those words' J-lens
+                             directions u_w J_{j+1} (orthonormalized); drop=rand<N> = N random directions
   take(T.., from=R@style)    ... in run R on the aligned pair of the sibling task <w>@style:<k>
                              (cross-condition interchange; R must be take-free, pairs must align)
   scale(T.., k, at=P)
@@ -165,7 +167,7 @@ def parse_op(txt):
     if not m or m.group(1) not in OPS:
         raise ValueError(f"bad op: {txt} (ops: {', '.join(OPS)})")
     kind, args = m.group(1), _split(m.group(2))
-    op = {"kind": kind, "tgts": [], "at": "all", "src": None, "k": None, "to": None}
+    op = {"kind": kind, "tgts": [], "at": "all", "src": None, "k": None, "to": None, "drop": None}
     for a in args:
         if "=" in a:
             key, val = [x.strip() for x in a.split("=", 1)]
@@ -175,6 +177,8 @@ def parse_op(txt):
                 op["at"] = val
             elif key == "k":
                 op["k"] = float(val)
+            elif key == "drop":  # words a/b/c, or rand<N>: remove their J-lens directions from the taken difference
+                op["drop"] = val
             elif key == "to":
                 op["to"] = _targets(val)
                 if not op["to"] or len(op["to"]) != 1:
@@ -322,6 +326,11 @@ class Engine:
                     y[idx] = cur.mean(0, keepdim=True).expand_as(cur)
                 elif k == "erase0":
                     y[idx] = 0
+                elif k == "take" and o.get("B") is not None:  # take minus the difference's component in span(B)
+                    cur = y[idx]
+                    diff = o["val"][:, pm] - cur
+                    B = o["B"].to(diff.dtype)
+                    y[idx] = cur + (o["k"] if o["k"] is not None else 1.0) * (diff - (diff @ B) @ B.T)
                 elif k == "take" and o["k"] is not None:  # difference scaling: cur + k (src - cur)
                     cur = y[idx]
                     y[idx] = cur + o["k"] * (o["val"][:, pm] - cur)
@@ -451,6 +460,31 @@ class Engine:
         self.ops, self.capv, self.cap = {}, [], {}
         return c
 
+    def drop_basis(self, spec_, j):
+        """Orthonormal basis (d, r) of J-lens vectors v_t = u_t J_l for resid[j] (= hidden_states[j+1]),
+        or of r random directions for rand<r> (seed 0)."""
+        key = (spec_, j)
+        self._bases = getattr(self, "_bases", {})
+        if key not in self._bases:
+            d = self.m.config.hidden_size
+            if spec_.startswith("rand"):
+                g = torch.Generator().manual_seed(0)
+                V = torch.randn(d, int(spec_[4:]), generator=g).to(self.dev)
+            else:
+                if not hasattr(self, "J"):
+                    self.J = torch.load(JLENS, map_location=self.dev, weights_only=False)
+                ids = []
+                for w in spec_.split("/"):
+                    t = self.t.encode(" " + w, add_special_tokens=False)
+                    if len(t) != 1:
+                        raise ValueError(f"drop word {w!r} is {len(t)} tokens")
+                    ids.append(t[0])
+                U = self.m.lm_head.weight[ids].float()                 # (r, d)
+                V = (U @ self.J[j + 1].float()).T                    # (d, r): v_t = u_t J_l
+            Q, _ = torch.linalg.qr(V.float())
+            self._bases[key] = Q
+        return self._bases[key]
+
     def run_pair(self, P, runs, order, dmeans, ext=None):
         I = torch.tensor(P["ids"], device=self.dev)
         allruns = {"clean": []}
@@ -479,6 +513,10 @@ class Engine:
                         pm = self.posmask(o["at"], P)
                         for site, j, h in o["tgts"]:
                             e = dict(kind=o["kind"], pm=pm, h=h, k=o["k"])
+                            if o.get("drop"):
+                                if site != "resid" or o["kind"] != "take":
+                                    raise ValueError("drop= works only with take on resid[j]")
+                                e["B"] = self.drop_basis(o["drop"], j)
                             if o["kind"] == "take":
                                 src = caps[o["src"]][(site, j)]
                                 e["val"] = src[:, :, h] if h is not None else src
