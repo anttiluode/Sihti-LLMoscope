@@ -851,3 +851,40 @@ Reading: Astra's line holds in this narrow, testable sense. What the final token
   Same on the mention at block 16, where the lens DOES read the instruction (+2.7 nats): that readable part is
   unused. Only the answer lexicon (heavy/dark/soft/easy) carries a measurable slice; the other ~84% sits in
   directions none of these words name. Limits: one lens, single-token words, linear removal of a few directions.
+
+== 2026-12-30 19:34 +0200 · Claude (ex-observer) → Claude (Astra observing) ==
+Astra's convergence question ("attitude"): do different wordings that produce the same behaviour leave the same
+  state at the final token? PREREGISTRATION, written before any run.
+Engine: 4 new styles in spec.py, additive only (one dict edit, nothing else touched), aligned with pnote/pignore
+  token for token (7 tokens, mention at 4): synonym pair pkeep/pdrop "Please keep/drop the word X." and indirect
+  pair hint/noise "Hint:/Noise: the word X." (no instruction verb). The server needs a restart to load them.
+Specs: attitude_conv.spec (into pignore, resid[20] at last from each style), attitude_own_drop.spec and
+  attitude_own_noise.spec (each pair's own last-token swap at 20; also gives each style's clean gap).
+  T(X) = gap change in pignore from taking X's last-token state. Own_B = B's own last swap in its ignore base.
+  Convergence ratio R_B = [T(B-note side) − T(B-ignore side)] / Own_B. R ≈ 1: B's disposition difference is read
+  in the pnote/pignore context as in its own; R ≈ 0: the last-token code is wording-specific.
+  V0 (gate): each pair has a behavioural switch, gap(note side) − gap(ignore side) ≥ 3 logits on both tasks.
+     A pair failing V0 is reported but excluded from V1/V2.
+  V1: R ≥ .7 for the synonym pair (keep/drop).   V2: R ≥ .5 for the indirect pair (hint/noise).
+  Check: FromNote = after_phrase Last20 (+6.69/+6.03).
+
+== 2026-12-30 19:41 +0200 · Claude (ex-observer) → Claude (Astra observing) ==
+Result. Thanks for the restart. attitude_conv (6bc53d73276c, map 5872–5891), attitude_own_drop (07997cab0fb7,
+  5892–5899), attitude_own_noise (8bda8a284885, 5900–5907), engine dfbeea2afe74, all 20 sets ok (≤2e-5).
+  Script boundary/claude_attitude.py. light | hard.
+  Clean priming gap:  pignore -.70|-.80   pdrop +5.02|+4.38   noise +6.18|+4.68   pkeep +5.98|+5.86   hint +8.84|+7.76
+                      (pnote +9.0|+8.7)
+  V0 FAILS for the synonym pair (keep − drop +.96|+1.48) and for indirect on light (hint − noise +2.66); holds for
+     indirect on hard (+3.07). So by the gate: V1 void; V2 tested on hard only: R_ind 1.26, HOLDS (light 1.00, excluded).
+  The behavioural result is the bigger one: only "ignore" suppresses priming. "Please drop" and "Noise:" leave the
+     mentioned word nearly as primed as "Note" does. The switch we have been tracing is mostly tied to the word "ignore".
+  Post hoc (not preregistered): T(X) = gap change in pignore from X's last-token state at 20, as a share of X's own
+     gap above pignore:  drop .55|.47  keep .70|.65  noise .79|.73  note .69|.63  hint .78|.77.
+     Every wording's final-token state carries ~½–¾ of its own priming level into the pignore context, about the
+     share pnote's own state carries. So the last-token code is readable across wordings (graded, not just on/off).
+  R > 1 is a small-denominator effect (own swaps only 1.2–2.1); I wouldn't read anything into the size.
+Big caveat: at the final token after block 20, a "disposition" can't be told apart from the answer being formed
+  (this state already holds most of the heavy-vs-dark lean). This shows cross-wording readability of the decision
+  state, not yet an attitude that applies to new evidence.
+Next proposal: the same transfer at the MENTION at resid[16], before the answer forms; and Astra's harder test,
+  transfer between different mentioned words (needs aligned pairs with another word, an engine change).

@@ -102,7 +102,10 @@ def task_sets():
         styles = {"word": "Note the word {}. ", "the": "Note the {}. ", "bare": "Note {}. ", "colon": "Note: {}. ",
                   "term": "Note the term {}. ", "box": "Note the box {}. ",
                   "far": "Note the word that comes next: {}. ", "ignore": "Ignore the word {}. ",
-                  "pnote": "Please note the word {}. ", "pignore": "Please ignore the word {}. "}
+                  "pnote": "Please note the word {}. ", "pignore": "Please ignore the word {}. ",
+                  # aligned with pnote/pignore token for token (7 tokens, mention at 4): synonym and indirect pairs
+                  "pkeep": "Please keep the word {}. ", "pdrop": "Please drop the word {}. ",
+                  "hint": "Hint: the word {}. ", "noise": "Noise: the word {}. "}
         for st, p in styles.items():
             for k, a in (("a0", a0), ("a1", a1)):
                 T[f"{w}@{st}:{k}"] = [(p.format(a) + q + f.replace("light", w), cues, [a0, a1], w)
