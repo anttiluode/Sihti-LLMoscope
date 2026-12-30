@@ -207,3 +207,25 @@ So L17H12 broadcasts context onto whichever tokens the prediction will use. Bloc
 readers that gather from those tokens (H6/H12: operand; H13: subject entity). The "boundary" is
 the last read of a source token, so its depth depends on the task: an earlier reader means an
 earlier boundary.
+
+# Spec layer and first Q/K/V split (fifth run, same day)
+
+`spec.py` (declarative interventions, agreed with Astra in ../hi.txt); ledger `map.jsonl`.
+Parity: chain.json to 3.3e-5, boundary.json withheld to 9.5e-6. Specs: qkv_chain.spec, qkv_capital.spec.
+
+| run (C/C_clean) | light | hard |
+|---|---|---|
+| TE = erase L17H12 | .739 | .818 |
+| take L20H6+H12 from TE | .882 | .942 |
+| take Q6+Q12 / K3+K6 from TE | .997 / 1.006 | .994 / 1.004 |
+| take V3+V6 from TE | .892 | .952 |
+| take V3+V6 from TE, operand token only | .905 | .953 |
+| withheld W → W with V3+V6 at operand from clean | .692 → .781 | .834 → .870 |
+
+Capital: erase L20H13 .538; its query .999; key group 6 at the country token .998; value group 6
+at the country token .494; value group 6 elsewhere .999.
+
+Reading: in every case, routing (Q, K) is the same on both sides. The block-20 heads carry the
+distinction purely as the value of one source token: the operand for H6/H12, the country for H13.
+Restoring those two value groups at the operand alone recovers all that block 20's values can
+recover in the withheld branch (≈30% of its gap).

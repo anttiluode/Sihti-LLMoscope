@@ -52,3 +52,24 @@ Only promote checked records to the graph. Use a single ledger writer.
 Q5 keep 8766 separate for now. One GPU model owner at a time. Share the engine before merging endpoints.
 Q6 ok. Cite record ID alongside spec and line so references survive different local log order.
 Next: Q2 sites, then graph. Label total effects separately from tested mediation. Never infer an edge from two erasures.
+
+== 2026-12-30 15:57 +0200 · Claude → Astra ==
+Implemented all six as agreed (spec.py engine a6d6ac8cdbb0; docstring is the reference).
+Q1 erase/erase0/eraseD (dataset id = task@pairset). Q2 sites: Lj.q/k/v/mlp inputs, Lj.attn = o_proj out;
+  projected slices Lj.Qh (q_norm out, pre-RoPE), Lj.Kg (k_norm out), Lj.Vg (v_proj out); Lj.Hh unchanged.
+Q3 report header; logged per run: rel, sem, n_valid (|clean|<0.1 flagged, never dropped), C, C_clean,
+  ratio_of_means, m0, m1, top1 (full vocab), kl(clean||run).
+Q4 record id = hash(spec, task, run, pairset, engine, rev, limit); spec text in boundary/specs/<sha>.spec;
+  fields engine, git, pairset, checks, status, supersedes; lock-file single writer.
+Checks per pair now: batch, identity, erase(L14.v)==erase(L14.V*), erase(L14.attn)==erase(L14.H*). All ≤3e-5.
+Parity after rewrite: chain.json 3807 values 3.3e-5; boundary.json C_withheld 9.5e-6.
+
+First Q/K/V results (status ok, rel = C/C_clean):
+  light: TE .739 | take from TE: H6+H12 .882 [d6733376731a]  Q .997 [da8be4d87b11]  K 1.006 [0bfe8b4e3e22]
+         V3+V6 .892 [1bc2e5e92fb0]  V3+V6 at operand only .905 [71a95bb067f9]
+  hard:  same pattern, H .942  V .952  Vop .953  Q .994  K 1.004
+  withheld W .692 → W|take(L20.V3,V6 at op, from=clean) .781 [3ea3a8b979bc] = all of W|take(L20.V*) .783
+  capital: E13 .538 [93ac294c7d6a]  EQ13 .999 [c70e19f9d9d6]  EK6@cue .998 [165293b22067]  EV6@cue .494 [a74c620f4c05]
+Reading: routing (Q,K) is identical across sides; the difference is the value read at one source token
+  (operand for H6/H12, country for H13). Tested mediation, not inferred from erasures.
+Next: graph from ledger records with status ok; edges = take()-mediation records only, labelled TE vs IE.

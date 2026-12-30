@@ -1,39 +1,53 @@
-"""spec.py: declarative interventions on Qwen3-1.7B pair prompts.
+"""spec.py: declarative interventions on Qwen3-1.7B pair prompts (agreed with Astra, hi.txt).
 
-A spec file is a list of runs. Every run starts from the clean model (or from another run's
-ops) and applies operations. Readout: C = half the side contrast of
-logit(answer0) - logit(answer1) at the last token, reported as C/C_clean.
-
-    task light, ctx:bat          # task sets (see TASKS); several allowed
+    task light, ctx:bat          # task sets; several allowed; ctx:* expands
     limit 4                      # pairs per task (0 = all)
+    report C, top1, kl           # columns printed (all metrics are always logged)
     TE    = clean | erase(L17.H12)
     IE_20 = clean | take(L20.H6, L20.H12, from=TE)
     DE_20 = TE    | take(L20.H6, L20.H12, from=clean)
-    r19   = clean | take(resid[19], from=TE, at=op)
     W     = clean | erase(resid[5], at=suffix)        # = Sihti withheld branch
-    IE{j}.{h} = clean | take(L{j}.H{h}, from=TE) for j in 18..25, h in 0..15
+    H{j}.{h} = clean | take(L{j}.H{h}, from=TE) for j in 18..25, h in 0..15
 
-Targets   Lj.Hh   head h of block j (its slice of the o_proj input)
-          Lj.H*   all 16 heads of block j
-          resid[j] residual stream after block j
-Ops       erase(T.., at=P)         replace by the mean over the pair's two sides
-          take(T.., from=R, at=P)  replace by the value the same site had in run R
-          scale(T.., k, at=P)      multiply by k
-Positions all (default) | last | cue | op (operand word) | mid (cue+1..last-1) |
-          suffix (cue+1..last) | integer (negative = from end); join with +, e.g. op+last;
-          ~P = complement, e.g. ~op
-Ops apply in the order written; at one block, heads come before resid.
+TARGETS (block j)
+  Lj.Hh    head h slice of the o_proj input (16 heads)       Lj.H*  all of them
+  Lj.Qh    query head h after q_norm, before RoPE (16)       Lj.Q*
+  Lj.Kg    key group g after k_norm, before RoPE (8)         Lj.K*
+  Lj.Vg    value group g, v_proj output (8)                  Lj.V*
+  Lj.q Lj.k Lj.v   inputs of q_proj / k_proj / v_proj (path sites: they do NOT isolate heads)
+  Lj.mlp   MLP module input          Lj.attn  o_proj output        resid[j]  output of block j
+  GQA: query head h reads K/V group h // 2.
+OPS
+  erase(T.., at=P)           paired mean (mean over the pair's two sides)
+  erase0(T.., at=P)          zero
+  eraseD(T.., at=P)          dataset mean over the task's pair set (both sides), aligned from
+                             the last token; dataset id = task@pairset
+  take(T.., from=R, at=P)    value of the same site in run R (interchange)
+  scale(T.., k, at=P)
+POS  all (default) last cue op mid suffix <int> (negative = from end); join with +; ~P complement
+Ops apply in the order written; within a block the order is q/k/v inputs, Q/K/V slices, heads,
+attn, mlp, resid.
 
-Every job is batched (variants x 2 sides), in waves ordered by take-dependencies.
-Checks run on every pair: a clean copy rides in every batch (batch invariance), and
-clean | take(resid[14], L14.H*, from=clean) must equal clean (identity).
-Each (task, run) result is appended to map.jsonl.
+METRICS per pair: C = half side contrast of logit(a0)-logit(a1) at the last token; m0, m1 =
+the two signed side margins; top1 = share of sides whose full-vocabulary argmax is that side's
+answer; kl = mean over sides of KL(clean || run) at the last token.
+Aggregates: rel = mean_i(C_i / clean_i) over pairs with |clean_i| >= EPS (n_valid reported,
+pairs never dropped), ratio_of_means = mean(C) / mean(clean), plus means of the rest.
 
-CLI:    py -3.13 spec.py run chain.spec [--limit N] [--out x.json]
-Server: py -3.13 spec.py serve [--port 8766]   then POST the spec text to /run
+CHECKS per pair (status "ok" only if all < TOL): batch invariance (a clean copy rides in every
+batch), identity take, and two linearity identities: erase(L14.v) == erase(L14.V*) and
+erase(L14.attn) == erase(L14.H*).
+
+LEDGER map.jsonl, single writer (lock file), append-only. Record id = hash(spec, task, run,
+pairset, engine, rev, limit). Fields: id, t, task, run, def, spec (sha; text in specs/<sha>.spec),
+engine (sha of this file) + git HEAD, pairset, rev, n, n_valid, metrics, checks, status,
+supersedes. A correction is a new record whose header names `supersedes <id>`.
+
+CLI:    py -3.13 spec.py run x.spec [--limit N] [--out x.json] [--nolog]
+Server: py -3.13 spec.py serve [--port 8766]   POST the spec text to /run
 """
 
-import re, os, sys, json, time, math, itertools, argparse
+import re, os, sys, json, time, math, itertools, argparse, hashlib, subprocess
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -41,9 +55,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 from boundary import MODEL, REV  # noqa: E402
 
-NH, HD, NL = 16, 128, 28
-MAXV = 64  # variants per batch
+NH, NKV, HD, NL = 16, 8, 128, 28
+MAXV = 64
+EPS = 0.1
+TOL = 1e-3
 MAP = os.path.join(HERE, "map.jsonl")
+SPECS = os.path.join(HERE, "specs")
+SITE_ORDER = ["q", "k", "v", "Q", "K", "V", "head", "attn", "mlp", "resid"]
+NHEADS = {"Q": NH, "K": NKV, "V": NKV, "head": NH}
+sha = lambda b: hashlib.sha1(b if isinstance(b, bytes) else b.encode()).hexdigest()
 
 
 # ------------------------------------------------------------------ tasks
@@ -77,18 +97,27 @@ def expand_tasks(names, T):
 
 
 # ------------------------------------------------------------------ parser
-TGT = re.compile(r"^L(\d+)\.H(\d+|\*)$|^resid\[(\d+)\]$")
+TGT = re.compile(r"^L(\d+)\.(H|Q|K|V)(\d+|\*)$|^L(\d+)\.(q|k|v|mlp|attn)$|^resid\[(\d+)\]$")
+OPS = ("erase", "erase0", "eraseD", "take", "scale")
 
 
 def _targets(tok):
     m = TGT.match(tok)
     if not m:
         return None
-    if m.group(3) is not None:
-        return [("resid", int(m.group(3)), None)]
-    j = int(m.group(1))
-    hs = range(NH) if m.group(2) == "*" else [int(m.group(2))]
-    return [("head", j, h) for h in hs]
+    if m.group(6) is not None:
+        return [("resid", int(m.group(6)), None)]
+    if m.group(4) is not None:
+        return [(m.group(5), int(m.group(4)), None)]
+    j, kind = int(m.group(1)), m.group(2)
+    site = "head" if kind == "H" else kind
+    n = NHEADS[site]
+    if m.group(3) == "*":
+        return [(site, j, h) for h in range(n)]
+    h = int(m.group(3))
+    if h >= n:
+        raise ValueError(f"{tok}: index {h} out of range (0..{n - 1})")
+    return [(site, j, h)]
 
 
 def _split(s):
@@ -109,8 +138,8 @@ def _split(s):
 
 def parse_op(txt):
     m = re.match(r"^(\w+)\((.*)\)$", txt.strip())
-    if not m or m.group(1) not in ("erase", "take", "scale"):
-        raise ValueError(f"bad op: {txt}")
+    if not m or m.group(1) not in OPS:
+        raise ValueError(f"bad op: {txt} (ops: {', '.join(OPS)})")
     kind, args = m.group(1), _split(m.group(2))
     op = {"kind": kind, "tgts": [], "at": "all", "src": None, "k": None}
     for a in args:
@@ -147,7 +176,7 @@ def _rng(s):
 
 
 def parse(text):
-    hdr = {"task": [], "limit": 0}
+    hdr = {"task": [], "limit": 0, "report": ["C"], "supersedes": None}
     runs = {"clean": {"ops": [], "line": "clean"}}
     order = []
     for raw in text.splitlines():
@@ -155,10 +184,13 @@ def parse(text):
         if not line:
             continue
         if line.startswith("task "):
-            hdr["task"] += [t.strip() for t in line[5:].split(",") if t.strip()]
-            continue
+            hdr["task"] += [t.strip() for t in line[5:].split(",") if t.strip()]; continue
         if line.startswith("limit "):
             hdr["limit"] = int(line[6:]); continue
+        if line.startswith("report "):
+            hdr["report"] = [t.strip() for t in line[7:].split(",") if t.strip()]; continue
+        if line.startswith("supersedes "):
+            hdr["supersedes"] = line[11:].strip(); continue
         lines = [line]
         m = re.match(r"^(.*?)\s+for\s+(\w+\s+in\s+-?\d+\.\.-?\d+(?:\s*,\s*\w+\s+in\s+-?\d+\.\.-?\d+)*)$", line)
         if m:
@@ -171,17 +203,26 @@ def parse(text):
                 lines.append(b)
         for ln in lines:
             name, rhs = [x.strip() for x in ln.split("=", 1)]
+            if name in runs:
+                raise ValueError(f"run {name!r} defined twice")
             parts = [p.strip() for p in rhs.split("|")]
             base = parts[0]
             if base not in runs:
                 raise ValueError(f"{name}: unknown base run {base!r}")
             ops = list(runs[base]["ops"]) + [parse_op(p) for p in parts[1:]]
             for o in ops:
-                if o["src"] and o["src"] not in runs and o["src"] != name:
+                if o["src"] and o["src"] not in runs:
                     raise ValueError(f"{name}: take from unknown run {o['src']!r} (define it above)")
             runs[name] = {"ops": ops, "line": ln}
             order.append(name)
     return hdr, runs, order
+
+
+CHECK_RUNS = {
+    "__id": "take(resid[14], L14.H*, L14.v, from=clean)",
+    "__lin_v_a": "erase(L14.v)", "__lin_v_b": "erase(L14.V*)",
+    "__lin_o_a": "erase(L14.attn)", "__lin_o_b": "erase(L14.H*)",
+}
 
 
 # ------------------------------------------------------------------ engine
@@ -195,47 +236,65 @@ class Engine:
             attn_implementation=attn, use_kernels=False).eval()
         for p in self.m.parameters():
             p.requires_grad_(False)
-        self.ops = {}     # ("head"|"resid", j) -> [(variant, op)]
-        self.capv = []    # variant indices whose sites are captured
-        self.cap = {}     # (site, j) -> tensor [len(capv), 2, T, ...]
+        self.ops, self.capv, self.cap = {}, [], {}
         for j, l in enumerate(self.m.model.layers):
-            l.self_attn.o_proj.register_forward_pre_hook(self._head_hook(j))
-            l.register_forward_hook(self._resid_hook(j))
+            a = l.self_attn
+            for s, mod in (("q", a.q_proj), ("k", a.k_proj), ("v", a.v_proj), ("head", a.o_proj), ("mlp", l.mlp)):
+                mod.register_forward_pre_hook(self._pre(s, j))
+            for s, mod in (("Q", a.q_norm), ("K", a.k_norm), ("V", a.v_proj), ("attn", a.o_proj), ("resid", l)):
+                mod.register_forward_hook(self._post(s, j))
         self.T = task_sets()
+        self.engine = sha(open(__file__, "rb").read())[:12]
+        try:
+            self.git = subprocess.run(["git", "-C", HERE, "rev-parse", "--short", "HEAD"],
+                                      capture_output=True, text=True).stdout.strip()
+        except OSError:
+            self.git = None
 
     # hooks -------------------------------------------------------------
-    def _apply(self, y, site, j):
+    def _view(self, site, x):
+        B, T = x.shape[0], x.shape[1]
+        if site in NHEADS:
+            return x.reshape(B // 2, 2, T, NHEADS[site], HD)
+        return x.reshape(B // 2, 2, T, x.shape[-1])
+
+    def _apply(self, site, j, x):
         lst = self.ops.get((site, j))
+        if not lst and not self.capv:
+            return None
+        y = self._view(site, x)
         if lst:
             y = y.clone()
             for v, o in lst:
                 pm, h = o["pm"], o["h"]
-                idx = (v, slice(None), pm, h) if site == "head" else (v, slice(None), pm)
-                if o["kind"] == "erase":
+                idx = (v, slice(None), pm) + ((h,) if h is not None else ())
+                k = o["kind"]
+                if k == "erase":
                     cur = y[idx]
                     y[idx] = cur.mean(0, keepdim=True).expand_as(cur)
-                elif o["kind"] == "take":
+                elif k == "erase0":
+                    y[idx] = 0
+                elif k in ("take", "eraseD"):
                     y[idx] = o["val"][:, pm]
                 else:
                     y[idx] = y[idx] * o["k"]
         if self.capv:
             self.cap[(site, j)] = y[self.capv].detach().clone()
-        return y
+        return y.reshape(x.shape) if lst else None
 
-    def _head_hook(self, j):
+    def _pre(self, site, j):
         def f(mod, args):
-            x = args[0]
-            B, T, _ = x.shape
-            y = self._apply(x.view(B // 2, 2, T, NH, HD), "head", j)
-            return (y.reshape(B, T, -1),)
+            y = self._apply(site, j, args[0])
+            return None if y is None else (y,) + tuple(args[1:])
         return f
 
-    def _resid_hook(self, j):
+    def _post(self, site, j):
         def f(mod, args, out):
             tup = isinstance(out, tuple)
             x = out[0] if tup else out
-            B, T, d = x.shape
-            y = self._apply(x.view(B // 2, 2, T, d), "resid", j).reshape(B, T, d)
+            y = self._apply(site, j, x)
+            if y is None:
+                return None
             return (y,) + tuple(out[1:]) if tup else y
         return f
 
@@ -255,7 +314,7 @@ class Engine:
             oid = enc(" " + operand)
             hits = [i for i in range(c + 1, n) if len(oid) == 1 and ids[0][i] == oid[0]]
             op = hits[-1] if hits else None
-        return dict(ids=ids, cue=c, n=n, aid=[a[0] for a in aid], op=op, prompt=prompt)
+        return dict(ids=ids, cue=c, n=n, aid=[a[0] for a in aid], op=op, prompt=prompt, cues=cues, answers=answers)
 
     def posmask(self, at, P):
         if at.startswith("~"):
@@ -282,18 +341,41 @@ class Engine:
                 pm[int(part)] = True
         return pm
 
+    def _forward(self, I, k):
+        with torch.no_grad():
+            h = self.m.model(input_ids=I.repeat(k, 1), use_cache=False).last_hidden_state
+            return self.m.lm_head(h[:, -1]).float()
+
+    # dataset means for eraseD ------------------------------------------
+    def dataset_means(self, pairs, sites):
+        acc = {}
+        for P in pairs:
+            I = torch.tensor(P["ids"], device=self.dev)
+            self.ops, self.capv, self.cap = {}, [0], {}
+            self._forward(I, 1)
+            for s in sites:
+                x = self.cap[s][0]                       # [2, T, ...]
+                x = x.flip(1).sum(0)                     # aligned from the last token
+                if s not in acc:
+                    acc[s] = [torch.zeros((64,) + x.shape[1:], device=self.dev), torch.zeros(64, device=self.dev)]
+                T = x.shape[0]
+                acc[s][0][:T] += x
+                acc[s][1][:T] += 2
+            self.cap = {}
+        self.capv = []
+        return {s: a / c.clamp(min=1).view(-1, *([1] * (a.dim() - 1))) for s, (a, c) in acc.items()}
+
     # one pair, all runs ------------------------------------------------
-    def run_pair(self, P, runs, order):
+    def run_pair(self, P, runs, order, dmeans):
         I = torch.tensor(P["ids"], device=self.dev)
-        need = {o["src"] for r in runs.values() for o in r["ops"] if o["src"]}
-        names = ["clean"] + [k for k in order if k != "clean"]
-        hidden = {"__id": parse_op("take(resid[14], L14.H*, from=clean)")}
-        allruns = {k: runs[k]["ops"] for k in names}
-        allruns["__id"] = [hidden["__id"]]
-        need.add("clean")
-        done, caps, C = set(), {}, {}
+        allruns = {"clean": []}
+        allruns.update({k: runs[k]["ops"] for k in order})
+        allruns.update({k: [parse_op(v)] for k, v in CHECK_RUNS.items()})
+        need = {o["src"] for ops in allruns.values() for o in ops if o["src"]}
+        done, caps, out = set(), {}, {}
+        lp_clean, clean_dev = None, 0.0
+        a0, a1 = P["aid"]
         pending = list(allruns)
-        clean_dev = 0.0
         while pending:
             wave = [k for k in pending if all(o["src"] in done for o in allruns[k] if o["src"])]
             if not wave:
@@ -301,7 +383,7 @@ class Engine:
             for s in range(0, len(wave), MAXV):
                 chunk = wave[s:s + MAXV]
                 batch = chunk + (["__clean_copy"] if "clean" in done else [])
-                self.ops, self.capv = {}, [i for i, k in enumerate(batch) if k in need]
+                self.ops, self.capv, self.cap = {}, [i for i, k in enumerate(batch) if k in need], {}
                 for v, k in enumerate(batch):
                     for o in allruns.get(k, []):
                         pm = self.posmask(o["at"], P)
@@ -309,73 +391,125 @@ class Engine:
                             e = dict(kind=o["kind"], pm=pm, h=h, k=o["k"])
                             if o["kind"] == "take":
                                 src = caps[o["src"]][(site, j)]
-                                e["val"] = src[:, :, h] if site == "head" else src
+                                e["val"] = src[:, :, h] if h is not None else src
+                            elif o["kind"] == "eraseD":
+                                mu = dmeans[(site, j)][:P["n"]].flip(0)
+                                mu = mu[:, h] if h is not None else mu
+                                e["val"] = mu.unsqueeze(0).expand(2, *mu.shape)
                             self.ops.setdefault((site, j), []).append((v, e))
-                self.cap = {}
-                with torch.no_grad():
-                    h = self.m.model(input_ids=I.repeat(len(batch), 1), use_cache=False).last_hidden_state
-                    lg = self.m.lm_head(h[:, -1])
-                m = (lg[:, P["aid"][0]] - lg[:, P["aid"][1]]).view(-1, 2)
-                cv = ((m[:, 0] - m[:, 1]) / 2).tolist()
+                lg = self._forward(I, len(batch))
                 for ci, k in enumerate([batch[i] for i in self.capv]):
                     caps[k] = {key: t[ci] for key, t in self.cap.items()}
-                for k, c in zip(batch, cv):
+                lg = lg.view(len(batch), 2, -1)
+                lp = torch.log_softmax(lg, -1)
+                if lp_clean is None:
+                    lp_clean = lp[batch.index("clean")]
+                m = lg[:, :, a0] - lg[:, :, a1]                       # [k, 2]
+                C = ((m[:, 0] - m[:, 1]) / 2).tolist()
+                top = lg.argmax(-1)
+                top1 = ((top[:, 0] == a0).float() + (top[:, 1] == a1).float()).div(2).tolist()
+                kl = (lp_clean.exp().unsqueeze(0) * (lp_clean.unsqueeze(0) - lp)).sum(-1).mean(1).tolist()
+                for i, k in enumerate(batch):
+                    rec = dict(C=C[i], m0=m[i, 0].item(), m1=m[i, 1].item(), top1=top1[i], kl=kl[i])
                     if k == "__clean_copy":
-                        clean_dev = max(clean_dev, abs(c - C["clean"]))
+                        clean_dev = max(clean_dev, abs(rec["C"] - out["clean"]["C"]))
                     else:
-                        C[k] = c
+                        out[k] = rec
             done.update(wave)
             pending = [k for k in pending if k not in done]
         self.ops, self.capv, self.cap = {}, [], {}
-        checks = {"batch": clean_dev, "identity": abs(C.pop("__id") - C["clean"])}
-        return C, checks
+        checks = {"batch": clean_dev,
+                  "identity": abs(out.pop("__id")["C"] - out["clean"]["C"]),
+                  "lin_v": abs(out.pop("__lin_v_a")["C"] - out.pop("__lin_v_b")["C"]),
+                  "lin_o": abs(out.pop("__lin_o_a")["C"] - out.pop("__lin_o_b")["C"])}
+        return out, checks
 
     # whole spec --------------------------------------------------------
     def run_spec(self, text, limit=None, log=True, keep_pairs=True):
         hdr, runs, order = parse(text)
         limit = hdr["limit"] if limit is None else limit
-        res = {"spec": text, "rev": REV, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "tasks": {}}
+        spec_sha = sha(text)[:12]
+        res = {"spec": text, "spec_sha": spec_sha, "rev": REV, "engine": self.engine, "git": self.git,
+               "time": time.strftime("%Y-%m-%d %H:%M:%S %z"), "report": hdr["report"], "tasks": {}}
         t0 = time.time()
+        uses_op = any("op" in o["at"].replace("~", "") for r in runs.values() for o in r["ops"])
+        dsites = sorted({(s, j) for r in runs.values() for o in r["ops"] if o["kind"] == "eraseD" for s, j, _ in o["tgts"]})
         for task in expand_tasks(hdr["task"] or ["light"], self.T):
             pairs = [p for p in (self.setup(*x) for x in self.T[task]) if p]
-            if any(o["at"] != "all" and "op" in o["at"] for r in runs.values() for o in r["ops"]):
+            if uses_op:
                 pairs = [p for p in pairs if p["op"] is not None]
             if limit:
                 pairs = pairs[:limit]
-            rows, chk = [], {"batch": 0.0, "identity": 0.0}
+            pairset = sha(json.dumps([[p["prompt"], p["cues"], p["answers"]] for p in pairs]))[:12]
+            dmeans = self.dataset_means(pairs, dsites) if dsites else {}
+            rows, chk = [], {}
             for P in pairs:
-                C, ck = self.run_pair(P, runs, order)
-                rows.append(C)
-                for k in chk:
-                    chk[k] = max(chk[k], ck[k])
+                r, ck = self.run_pair(P, runs, order, dmeans)
+                rows.append(r)
+                for k, v in ck.items():
+                    chk[k] = max(chk.get(k, 0.0), v)
+            status = "ok" if all(v < TOL for v in chk.values()) else "check_fail"
+            cl = [r["clean"]["C"] for r in rows]
+            valid = [i for i, c in enumerate(cl) if abs(c) >= EPS]
             summ = {}
             for k in order:
-                rel = [r[k] / r["clean"] for r in rows]
-                mu = sum(rel) / len(rel)
-                sd = math.sqrt(sum((x - mu) ** 2 for x in rel) / max(1, len(rel) - 1))
-                summ[k] = {"rel": mu, "sem": sd / math.sqrt(len(rel)), "C": sum(r[k] for r in rows) / len(rows)}
-            res["tasks"][task] = {"n": len(rows), "C_clean": sum(r["clean"] for r in rows) / len(rows),
-                                  "runs": summ, "checks": chk, "pairs": rows if keep_pairs else None}
+                rel = [rows[i][k]["C"] / cl[i] for i in valid]
+                mu = sum(rel) / len(rel) if rel else float("nan")
+                sd = math.sqrt(sum((x - mu) ** 2 for x in rel) / max(1, len(rel) - 1)) if rel else float("nan")
+                mean = lambda f: sum(r[k][f] for r in rows) / len(rows)
+                summ[k] = {"rel": mu, "sem": sd / math.sqrt(max(1, len(rel))), "n_valid": len(valid),
+                           "C": mean("C"), "ratio_of_means": mean("C") / (sum(cl) / len(cl)),
+                           "m0": mean("m0"), "m1": mean("m1"), "top1": mean("top1"), "kl": mean("kl")}
+            res["tasks"][task] = {"n": len(rows), "n_valid": len(valid), "pairset": pairset,
+                                  "C_clean": sum(cl) / len(cl),
+                                  "top1_clean": sum(r["clean"]["top1"] for r in rows) / len(rows),
+                                  "runs": summ, "checks": chk, "status": status,
+                                  "pairs": rows if keep_pairs else None}
             if log:
-                with open(MAP, "a") as fh:
-                    for k in order:
-                        fh.write(json.dumps({"t": res["time"], "task": task, "run": k, "def": runs[k]["line"],
-                                             "n": len(rows), **summ[k], "rev": REV}) + "\n")
+                self._log(res, task, runs, order, hdr, limit, spec_sha)
         res["seconds"] = round(time.time() - t0, 1)
         return res
 
+    def _log(self, res, task, runs, order, hdr, limit, spec_sha):
+        os.makedirs(SPECS, exist_ok=True)
+        p = os.path.join(SPECS, spec_sha + ".spec")
+        if not os.path.exists(p):
+            open(p, "w").write(res["spec"])
+        d = res["tasks"][task]
+        lock = MAP + ".lock"
+        for _ in range(200):
+            try:
+                fd = os.open(lock, os.O_CREAT | os.O_EXCL); break
+            except FileExistsError:
+                time.sleep(0.05)
+        else:
+            raise RuntimeError(f"ledger lock held: {lock}")
+        try:
+            with open(MAP, "a") as fh:
+                for k in order:
+                    rid = sha(json.dumps([spec_sha, task, k, d["pairset"], self.engine, REV, limit]))[:12]
+                    fh.write(json.dumps({
+                        "id": rid, "t": res["time"], "task": task, "run": k, "def": runs[k]["line"],
+                        "spec": spec_sha, "engine": self.engine, "git": self.git, "pairset": d["pairset"],
+                        "rev": REV, "limit": limit, "n": d["n"], "C_clean": d["C_clean"], **d["runs"][k],
+                        "checks": d["checks"], "status": d["status"], "supersedes": hdr["supersedes"]}) + "\n")
+        finally:
+            os.close(fd); os.remove(lock)
+
 
 def table(res, top=None):
+    cols = res.get("report", ["C"])
     out = []
     for task, d in res["tasks"].items():
-        ck = d["checks"]
-        out.append(f"# {task} n={d['n']} C_clean={d['C_clean']:.2f} checks: batch {ck['batch']:.1e} identity {ck['identity']:.1e}")
+        ck = " ".join(f"{k} {v:.0e}" for k, v in d["checks"].items())
+        out.append(f"# {task} n={d['n']} valid={d['n_valid']} C_clean={d['C_clean']:.2f} [{d['status']}: {ck}]")
         items = list(d["runs"].items())
         if top:
             items = sorted(items, key=lambda kv: kv[1]["rel"])[:top]
         for k, s in items:
-            out.append(f"{k:14} {s['rel']:.3f} ±{s['sem']:.3f}")
-    out.append(f"# {res['seconds']} s")
+            vals = [f"{s['rel']:.3f}±{s['sem']:.3f}" if c == "C" else f"{c} {s[c]:.3f}" for c in cols]
+            out.append(f"{k:14} " + "  ".join(vals))
+    out.append(f"# {res['seconds']} s  spec {res['spec_sha']}  engine {res['engine']}")
     return "\n".join(out)
 
 
@@ -386,7 +520,7 @@ def serve(eng, port):
         def do_POST(self):
             body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
             try:
-                r = eng.run_spec(body, keep_pairs="pairs" in self.path)
+                r = eng.run_spec(body, keep_pairs="pairs" in self.path, log="nolog" not in self.path)
                 code, payload = 200, {"table": table(r), **r}
             except Exception as e:  # report spec errors to the caller
                 code, payload = 400, {"error": f"{type(e).__name__}: {e}"}
@@ -397,7 +531,7 @@ def serve(eng, port):
             self.wfile.write(data)
 
         def do_GET(self):
-            data = json.dumps({"tasks": {k: len(v) for k, v in eng.T.items()}}).encode()
+            data = json.dumps({"tasks": {k: len(v) for k, v in eng.T.items()}, "engine": eng.engine}).encode()
             self.send_response(200); self.end_headers(); self.wfile.write(data)
 
     print(f"spec server on http://127.0.0.1:{port}  (POST spec text to /run)", flush=True)
