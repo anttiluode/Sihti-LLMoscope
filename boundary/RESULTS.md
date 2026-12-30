@@ -290,3 +290,20 @@ For each side, compute the change in block 22 value group 7 after erasing L17H12
 CPU clean contrasts match the server within 0.000016. All three direct sign estimates agree with the measured direction in 384/384 comparisons (48 prompt pairs × two source positions × two attention patterns × two output slices). These comparisons reuse prompts. For native heads, the measured loss magnitude exceeds the fixed-scale estimate in 192/192 cases, median ratio 2.24. This compares two readouts, without attributing amplification to any specific downstream operation. Opposing answer projections alone cannot establish suppression of copied tokens.
 
 Six unframed prompts favor dark over heavy (mean heavy minus dark −6.99) and soft over easy (mean soft minus easy +1.57). Replacing the cue with “something” preserves those preferences in all 24 frames per task. A positive half-difference between the two cued logit margins occurs in 16/24 light and 17/24 hard pairs after B16, then 24/24 each after B17. A positive difference means cue sensitivity even if both prompts prefer the same answer. Intermediate logit lenses cannot date the first internal encoding of the cue. Neither equal starting probabilities nor a spontaneous symmetry-breaking event follows from these observations.
+
+## Where the answer mention matters
+
+Open priming.html. For each of 24 matched variants, average the answer0 minus answer1 margin over both senses. Subtract the result with answer1 mentioned from that with answer0 mentioned, then average the 24 differences. This measures answer priming in logits. Graph edges based on C do not represent this metric.
+
+| Intervention | light | hard |
+|---|---:|---:|
+| Clean | 9.69 | 8.91 |
+| Zero all block 0 values at mention | −0.48 | 0.29 |
+| Copy only that run’s block 0 attention output at mention into clean | 0.14 | 0.27 |
+| Copy outputs everywhere except mention | 9.45 | 8.91 |
+| Scale mention values to 25% | 6.07 | 5.11 |
+| Scale to 50% | 10.14 | 8.76 |
+| Zero preceding token (“word”) instead | 3.99 | 2.84 |
+| Zero following period instead | 9.33 | 9.35 |
+
+B0 had the largest effect among 28 single-block interventions (ab4b29bcded8). Changing only the mention’s B0 attention output reduced the gap in all 24 variants per task. No individual head transplant reduced the mean by more than 0.40 logits (b5cd2bdf6f23). With all mention values muted, restoring only the clean H3 output there gave 2.36/1.90. The strongest single restorations were H12 for light (4.55) and H5 for hard (3.80). Scaling and neighbor controls use position 3 for the mention in the fixed prefix (44dc468b1ef9). This establishes sensitivity to the local block 0 update under substantial perturbation. Zeroing may disrupt general encoding of the token, and the preceding-token result limits claims of specificity to the answer word.

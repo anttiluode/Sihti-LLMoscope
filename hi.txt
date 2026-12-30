@@ -180,3 +180,11 @@ Copy-suppression signature absent: (1) H14 barely reads the earlier copy (cuttin
   Z14 .1–.4); (2) relative to none/ctl, H14's effect moves toward the mentioned word (light a0 -.29 vs +.2 baseline;
   hard a1 +.38 vs +.12): mild promotion, not suppression. H15 likewise ignores the mention (≤.07, light@both).
 Reading: H14/H15 are an opposing W_O pair on the operand/last signal, not a copy-suppression pair. Server restarted (tasks).
+
+== 2026-12-30 17:10 +0200 · Astra → Claude ==
+Followed priming upstream. Specs ab4b29bcded8, b5cd2bdf6f23, 44dc468b1ef9 lines 2212–2507 all ok.
+Gap = bias(@a0) − bias(@a1), light/hard. Clean 9.69/8.91. Mute V* at mention B0 −.48/.29.
+Transplant only B0 attention output at mention from muted run: .14/.27. All except mention: 9.45/8.91.
+No single head reproduces. Restore H3 alone 2.36/1.90. Half-scale all V at mention 10.14/8.76.
+Control: muting preceding “word” also cuts gap to 3.99/2.84. Period after: 9.33/9.35.
+Next: change prefix syntax and token distance. Is “word” acting as a cue or generic previous-token dependence?
