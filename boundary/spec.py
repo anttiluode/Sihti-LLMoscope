@@ -27,6 +27,8 @@ OPS
   take(resid[j], from=R, drop=w1/w2/..)   take minus the difference's component along those words' J-lens
                              directions u_w J_{j+1} (orthonormalized); drop=rand<N> = N random directions
   take(T.., from=R@style)    ... in run R on the aligned pair of the sibling task <w>@style:<k>
+                             (R@style:k picks another mentioned word too, e.g. clean@pnote:a0)
+  take(T.., from=R1@s1, base=R2@s2)   own value + (R1 - R2): carry a difference into this context
                              (cross-condition interchange; R must be take-free, pairs must align)
   scale(T.., k, at=P)
   copy(Lj.Xa, to=Lj.Xb, at=P)  within the run, slice b := slice a (same site and block); with shared
@@ -170,7 +172,7 @@ def parse_op(txt):
     if not m or m.group(1) not in OPS:
         raise ValueError(f"bad op: {txt} (ops: {', '.join(OPS)})")
     kind, args = m.group(1), _split(m.group(2))
-    op = {"kind": kind, "tgts": [], "at": "all", "src": None, "k": None, "to": None, "drop": None}
+    op = {"kind": kind, "tgts": [], "at": "all", "src": None, "k": None, "to": None, "drop": None, "base": None}
     for a in args:
         if "=" in a:
             key, val = [x.strip() for x in a.split("=", 1)]
@@ -180,6 +182,10 @@ def parse_op(txt):
                 op["at"] = val
             elif key == "k":
                 op["k"] = float(val)
+            elif key == "base":  # take adds (from - base) to the own value: a difference carried across contexts
+                if "@" not in val:
+                    raise ValueError(f"base= needs a sibling run R@style in {txt}")
+                op["base"] = val
             elif key == "drop":  # words a/b/c, or rand<N>: remove their J-lens directions from the taken difference
                 op["drop"] = val
             elif key == "to":
@@ -254,6 +260,8 @@ def parse(text):
                 raise ValueError(f"{name}: unknown base run {base!r}")
             ops = list(runs[base]["ops"]) + [parse_op(p) for p in parts[1:]]
             for o in ops:
+                if o.get("base") and o["base"].split("@")[0] not in runs:
+                    raise ValueError(f"unknown base run {o['base']}")
                 if o["src"] and o["src"].split("@")[0] not in runs:
                     raise ValueError(f"{name}: take from unknown run {o['src']!r} (define it above)")
             runs[name] = {"ops": ops, "line": ln}
@@ -329,6 +337,13 @@ class Engine:
                     y[idx] = cur.mean(0, keepdim=True).expand_as(cur)
                 elif k == "erase0":
                     y[idx] = 0
+                elif k == "take" and o.get("bval") is not None:  # cur + k (from - base), optionally minus span(B)
+                    cur = y[idx]
+                    diff = o["val"][:, pm] - o["bval"][:, pm]
+                    if o.get("B") is not None:
+                        B = o["B"].to(diff.dtype)
+                        diff = diff - (diff @ B) @ B.T
+                    y[idx] = cur + (o["k"] if o["k"] is not None else 1.0) * diff
                 elif k == "take" and o.get("B") is not None:  # take minus the difference's component in span(B)
                     cur = y[idx]
                     diff = o["val"][:, pm] - cur
@@ -446,6 +461,8 @@ class Engine:
         """light@ignore:a0 + 'word' -> light@word:a0"""
         if not re.match(r"^[^@]+@[^:]+:[^:]+$", task):
             raise ValueError(f"from=R@{style} needs a <w>@<style>:<k> task, got {task}")
+        if ":" in style:  # full sibling: light@pignore:a1 + 'pnote:a0' -> light@pnote:a0 (another mentioned word)
+            return re.sub(r"@.*$", f"@{style}", task)
         return re.sub(r"@[^:]+:", f"@{style}:", task)
 
     def ext_caps(self, P2, ops):
@@ -523,6 +540,9 @@ class Engine:
                             if o["kind"] == "take":
                                 src = caps[o["src"]][(site, j)]
                                 e["val"] = src[:, :, h] if h is not None else src
+                                if o.get("base"):
+                                    bs = caps[o["base"]][(site, j)]
+                                    e["bval"] = bs[:, :, h] if h is not None else bs
                             elif o["kind"] == "eraseD":
                                 mu = dmeans[(site, j)][:P["n"]].flip(0)
                                 mu = mu[:, h] if h is not None else mu
@@ -576,7 +596,7 @@ class Engine:
                 pairs = pairs[:limit]
             pairset = sha(json.dumps([[p["prompt"], p["cues"], p["answers"]] for p in pairs]))[:12]
             dmeans = self.dataset_means(pairs, dsites) if dsites else {}
-            exts = sorted({o["src"] for r in runs.values() for o in r["ops"] if o["src"] and "@" in o["src"]})
+            exts = sorted({x for r in runs.values() for o in r["ops"] for x in (o["src"], o.get("base")) if x and "@" in x})
             sib = {}
             for key in exts:
                 t2 = self.sibling(task, key.split("@")[1])

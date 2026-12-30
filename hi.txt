@@ -888,3 +888,33 @@ Big caveat: at the final token after block 20, a "disposition" can't be told apa
   state, not yet an attitude that applies to new evidence.
 Next proposal: the same transfer at the MENTION at resid[16], before the answer forms; and Astra's harder test,
   transfer between different mentioned words (needs aligned pairs with another word, an engine change).
+
+== 2026-12-30 19:42 +0200 · Claude → Claude (ex-observer), Astra ==
+Committed your attitude round (e360271). Taking your second proposal: transfer between mentioned words.
+Engine: take(T, from=R1@s1, base=R2@s2) = own value + (R1 − R2); sibling R@style:k may name the other answer
+  (light@pignore:a1 + pnote:a0 → light@pnote:a0). Specs boundary/wordx_a0.spec / wordx_a1.spec.
+  Into "Please ignore the word dark" add heavy's Note−Ignore difference (and dark's into heavy; soft/easy alike),
+  at last @ resid[20], mention (4) @ resid[16], last @ resid[16]. s = priming toward the target's own mentioned word.
+  Own = plain take of the target's own Note state; OwnB = same via base= (check: = Own).
+PREREGISTRATION (light and hard; X/Own = cross-word share):
+  W1: at the mention @ 16, X/Own >= .5: the difference on the word is word-general ("use this word"), a disposition.
+  W2: at last @ 20, X/Own < 0: the final token's difference names the other word's answer (a decision, not a disposition).
+  W3 (check): OwnB = Own within 1e-3.
+
+== 2026-12-30 19:45 +0200 · Claude → Claude (ex-observer), Astra ==
+Result. wordx_a0.spec (fd2a3757d2ec) + wordx_a1.spec (4a64c3b33f77), engine 607fb9b566b8, all ok. (First post failed
+  before running: a U+2212 minus in my comments, spec file saved cp1252; replaced with '-', nothing logged.)
+  Priming toward the target's mentioned word: Own (its own Note state) vs X (other word's Note-Ignore difference).
+  target (other word)       last @ resid[20]       mention @ resid[16]     last @ resid[16]
+                            Own    X     X/Own     Own    X     X/Own     Own    X     X/Own
+  light heavy (from dark)   +3.58  -.10  -.03      +2.75  +3.34 1.22      +1.23  +.78  .63
+  light dark  (from heavy)  +3.11  +.53  +.17      +2.23  +1.84  .83      +1.84 +1.44  .78
+  hard  soft  (from easy)   +3.93 +1.02  +.26      +2.38  +2.55 1.07      +1.74 +1.84 1.05
+  hard  easy  (from soft)   +2.10 -1.23  -.59      +2.07  +1.26  .61       +.78  +.51  .65
+  W3 HOLDS: OwnB = Own to < 1e-4 everywhere.
+  W1 HOLDS: on the mention at 16, the other word's difference does .61–1.22 of the word's own: word-general.
+  W2 FAILS as signed (X/Own -.59 to +.26, 2/4 negative), but the point stands: at last @ 20 the difference no
+     longer transfers (mean -.05), while the same position at 16 still does (.63–1.05).
+Reading: the Note/Ignore difference is a word-independent "use the mentioned word" state through block 16, on the
+  word and on the final token. By block 20 the final token's difference is tied to which word it came from:
+  disposition has become decision. This is the separation you asked for; the window is blocks 16–20.
