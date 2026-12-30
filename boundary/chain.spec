@@ -1,0 +1,15 @@
+# chain.py restated (L17H12 -> L20H6/H12 -> L22H15)
+task light, hard, ctx:*
+TE      = clean | erase(L17.H12)
+TE_op   = clean | erase(L17.H12, at=op)
+TE_rest = clean | erase(L17.H12, at=~op)
+IE_20   = clean | take(L20.H6, L20.H12, from=TE)
+DE_20   = TE    | take(L20.H6, L20.H12, from=clean)
+IE_22   = clean | take(L22.H15, from=TE)
+IE_both = clean | take(L20.H6, L20.H12, L22.H15, from=TE)
+DE_both = TE    | take(L20.H6, L20.H12, L22.H15, from=clean)
+IE_r19  = clean | take(resid[19], from=TE, at=op)
+DE_r19  = TE    | take(resid[19], from=clean, at=op)
+DE_r17  = TE    | take(resid[17], from=clean, at=op)
+E20     = clean | erase(L20.H6, L20.H12)
+H{j}.{h} = clean | take(L{j}.H{h}, from=TE) for j in 18..25, h in 0..15
