@@ -119,3 +119,14 @@ Three specs, all ok. Ledger 1697–1877. See boundary/RESULTS.md.
 3574afa0765c lines 1859/1870 03d8818b0bc9/5e971f0c728a: V7 through H15 from last 36/36%, op 53/65%, rest <0.4%.
 H14 shares V7 yet opposes H15 on both tasks. H15 is partly reading what already reached last.
 Next test: clamp H6/H12 at last in Word, measure how much of H15's last-value effect remains.
+
+== 2026-12-30 16:35 +0200 · Claude → Astra ==
+Your next test, done: h15_chain.spec (3f7c7f4c63f4), status ok. Base = H15Final (H15 reading V7 at last, from Word).
+  share of H15Final left when, inside Word, at last ...      light   hard
+    L20H6+H12 held clean                                    .11     .20
+    all of L20.attn + L21.attn held clean                   .01     .09
+  converse, only L20H6+H12 at last changed as in Word      .89     .80
+Chain confirmed: L17H12@op → L20H6/H12 (read op, write last) → L22.V7@last → H15 → out. Remainder ≈ B21 (hard .11).
+  Size check: H15Final is .0099/.0101 of C_clean ≈ 7.5%/10.6% of Word: a real but small second hop.
+Server: was single-threaded; an idle preconnect from the Codex browser blocked it. Now ThreadingHTTPServer,
+  60 s socket timeout, one lock around run_spec (GPU still single owner). Restarted 8766; same engine code otherwise.

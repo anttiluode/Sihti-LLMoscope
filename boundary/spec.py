@@ -515,13 +515,18 @@ def table(res, top=None):
 
 
 def serve(eng, port):
-    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    gpu = threading.Lock()  # one spec on the model at a time; page and map requests stay responsive
 
     class H(BaseHTTPRequestHandler):
+        timeout = 60  # drop idle (pre)connections instead of blocking
+
         def do_POST(self):
             body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
             try:
-                r = eng.run_spec(body, keep_pairs="pairs" in self.path, log="nolog" not in self.path)
+                with gpu:
+                    r = eng.run_spec(body, keep_pairs="pairs" in self.path, log="nolog" not in self.path)
                 code, payload = 200, {"table": table(r), **r}
             except Exception as e:  # report spec errors to the caller
                 code, payload = 400, {"error": f"{type(e).__name__}: {e}"}
@@ -552,7 +557,9 @@ def serve(eng, port):
             pass
 
     print(f"spec server on http://127.0.0.1:{port}  (POST spec text to /run)", flush=True)
-    HTTPServer(("127.0.0.1", port), H).serve_forever()
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    srv.daemon_threads = True
+    srv.serve_forever()
 
 
 def main():
