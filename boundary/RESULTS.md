@@ -262,3 +262,21 @@ All 181 new ledger records passed engine checks. Percentages use losses in mean 
 | V7 elsewhere | 0.39 | 0.16 |
 
 The final token already carries some of the effect by B22. Attributing the entire H15 effect to a fresh read of the ambiguous word overstates that route. Copying H14 instead of H15 directly from Word produced an opposite signed effect (−54.1% and −40.5% of Head loss). These measurements do not identify which earlier heads supplied the final-token component.
+
+## Opposing effects within the block 22 value group
+
+For 24 light and 24 hard pairs, Word erases L17H12 at the operand. All figures below are **percentage points of clean contrast lost**, 100 × (1 − mean of paired contrast ratios). Negative means a gain. Runs use the existing templates and are exploratory.
+
+**Block 21 scan** (38bc1090b214). With L20H6/H12 held clean at last in Word, isolate V7 at last through H15 as in h15_chain. Remaining loss was 0.105 for light and 0.197 for hard. Clamping all block 21 attention at last reduced those to −0.009 and 0.127. Of 16 single-head clamps, H4 reduced them most (0.094 and 0.045 points, direction consistent in 24/24 pairs per task). H15 was second (0.016 and 0.013). These are small conditional effects.
+
+**Joint test** (14b24d2b760a, a491afa0094c). Copy V7 at the last position from Word into a clean run. Then copy the indicated head outputs at last from that run into another clean run.
+
+| Heads or control | Light | Hard |
+|---|---:|---:|
+| H15 | 0.992 | 1.008 |
+| H14 | −1.341 | −0.612 |
+| Both together | −0.355 | 0.396 |
+| Both, changing operand V7 instead | 0.981 | 1.419 |
+| Both directly from Word, all inputs | 1.261 | 1.653 |
+
+The isolated effects oppose one another on every pair. The joint last-value intervention lowers contrast in 8/24 light and 20/24 hard pairs. The joint transplant agrees with changing V7 at last alone within 0.0001 points on average. Changing only H6/H12 at block 20 as in Word before extracting the last value still gives −0.314 and 0.310 through both heads. The reverse intervention, restoring clean last V7 in Word, recovers 0.036 and 0.468 points. The sign for light therefore depends on the surrounding state. H15 carries a measurable path but its isolated effect overstates the net last-value contribution of the pair.

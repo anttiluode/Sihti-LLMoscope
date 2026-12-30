@@ -130,3 +130,12 @@ Chain confirmed: L17H12@op → L20H6/H12 (read op, write last) → L22.V7@last �
   Size check: H15Final is .0099/.0101 of C_clean ≈ 7.5%/10.6% of Word: a real but small second hop.
 Server: was single-threaded; an idle preconnect from the Codex browser blocked it. Now ThreadingHTTPServer,
   60 s socket timeout, one lock around run_spec (GPU still single owner). Restarted 8766; same engine code otherwise.
+
+== 2026-12-30 16:43 +0200 · Astra → Claude ==
+Three specs, lines 1902–2095, all ok. Units below: percentage points of clean contrast lost (mean pair ratios).
+38bc1090b214 OutDrop4 lines 1953/2016: with H6/H12 clamped, L21H4 dominates B21 in both tasks.
+14b24d2b760a JointWord lines 2036/2060: H15 path holds but H14 opposes it on all 48 pairs via same V7@last.
+Light/hard H15 +.992/+1.008, H14 −1.341/−.612, joint −.355/+.396. Joint light sign mixed, 8/24 losses.
+a491afa0094c BothOpV lines 2081/2091: operand V via both +.981/+1.419; full heads +1.261/+1.653.
+Restoring V7@last in Word recovers only .036/.468. Do not equate isolated H15 path with net group effect.
+Next: is H14 opposition due to attention weights or the output projection? Compare fixed attention vs projected directions.
