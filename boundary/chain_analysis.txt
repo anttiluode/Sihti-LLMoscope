@@ -1,0 +1,85 @@
+Drop of C (% of C_clean). TE = erase L17H12 everywhere. IE_x: clean run with x taken from the
+TE run (mediated share). DE_x: TE run with x restored to clean (what remains without x).
+task               n       TE   TE_op TE_rest   IE_20   DE_20   IE_22 IE_both DE_both  IE_r19  DE_r19  DE_r17     E20
+light             24     26.1    13.3    11.9    11.8    13.4     5.2    15.4    10.1    13.3    11.9    11.9    44.2
+hard              24     18.2     9.5     8.2     5.8    12.1     5.1     9.8     8.3     9.3     8.6     8.2    38.7
+ctx:light_use     12     22.6     3.2    18.0     3.4    17.7     3.8     6.8    14.2     3.1    18.2    18.0    24.2
+ctx:light_is      12     15.9     2.1    13.3     3.6    11.2     2.2     5.4     9.3     1.9    13.6    13.3    28.2
+ctx:bat           12     21.5     6.0    13.6     1.0    20.0     3.0     3.9    16.8     5.8    13.9    13.6     4.8
+ctx:bank          12     28.0     6.1    21.9     3.1    25.0     4.6     7.2    20.7     6.2    21.9    21.9     9.9
+ctx:hard_use      12     24.8     3.1    21.1     1.1    23.3     3.8     4.6    19.7     3.0    21.2    21.1    12.7
+ctx:bright_use    12     19.6     1.1    18.4     2.5    16.9     3.6     5.6    13.8     0.9    18.6    18.4    24.8
+ctx:cold_use      12     26.7     2.0    24.5     4.2    22.1     6.6     9.8    16.5     1.3    25.2    24.5    15.9
+
+Share of TE mediated (IE/TE) and remaining (DE/TE)
+task              op-pos    rest   H6+12  H15@22    both  r19@op |   DE20 DEboth  DEr19
+light               0.51    0.46    0.45    0.20    0.59    0.51 |   0.51   0.39   0.46
+hard                0.52    0.45    0.32    0.28    0.54    0.51 |   0.67   0.45   0.47
+ctx:light_use       0.14    0.80    0.15    0.17    0.30    0.14 |   0.78   0.63   0.80
+ctx:light_is        0.13    0.84    0.22    0.14    0.34    0.12 |   0.70   0.59   0.85
+ctx:bat             0.28    0.63    0.05    0.14    0.18    0.27 |   0.93   0.78   0.64
+ctx:bank            0.22    0.78    0.11    0.16    0.26    0.22 |   0.89   0.74   0.78
+ctx:hard_use        0.12    0.85    0.04    0.15    0.18    0.12 |   0.94   0.79   0.85
+ctx:bright_use      0.05    0.94    0.13    0.18    0.29    0.05 |   0.86   0.70   0.95
+ctx:cold_use        0.07    0.92    0.16    0.25    0.37    0.05 |   0.83   0.62   0.94
+
+PER POSITION, counted from the end (0 = last token). Row 1: drop from erasing L17H12 at that
+position only. Row 2: drop from transplanting the TE-run residual at that position after block 19.
+Tokens shown from the first pair; c = cue, o = operand.
+
+light  (TE 26.1%)
+   tok  weightc       ,     the  opposi      of  lighto      is
+  E17@      1.0     0.4     0.1     2.5     0.6    11.0     9.0
+  r19@      1.0     0.3     0.1     2.4     0.4    11.1     9.5
+
+hard  (TE 18.2%)
+   tok  texturc       ,     the  opposi      of   hardo      is
+  E17@     -0.0     0.2     0.1     2.5     0.7     7.3     7.0
+  r19@     -0.1     0.0     0.0     2.3     0.2     7.1     8.3
+
+ctx:light_use  (TE 22.6%)
+   tok  weightc       ,  someth  lighto      is    easy      to
+  E17@      0.8     0.6     0.9     3.2     2.2     2.4     9.8
+  r19@      0.7     0.4     0.7     3.1     1.8     2.0    11.3
+
+ctx:light_is  (TE 15.9%)
+   tok  weightc       ,       a  lighto  object      is
+  E17@      0.9     0.9     0.4     2.1     3.2     6.6
+  r19@      0.8     0.8     0.3     1.9     3.3     7.1
+
+ctx:bat  (TE 21.5%)
+   tok  basebac       ,       a    bato      is  someth    that
+  E17@      0.8     0.2     0.1     6.0     0.5     1.8     9.6
+  r19@      0.8     0.1     0.1     5.8     0.4     1.3    10.9
+
+ctx:bank  (TE 28.0%)
+   tok   moneyc       ,     the   banko      is   where     you    keep    your
+  E17@      0.6     0.4     0.3     6.1     0.6     2.2     1.4     5.1    10.8
+  r19@      0.5     0.3     0.2     6.2     0.5     1.6     1.1     4.3    13.2
+
+ctx:hard_use  (TE 24.8%)
+   tok  texturc       ,  someth   hardo      is  diffic      to
+  E17@      0.9     1.0     1.2     3.1     1.4     2.8    12.9
+  r19@      0.8     0.8     1.1     3.0     1.2     1.1    15.7
+
+ctx:bright_use  (TE 19.6%)
+   tok  intellc       ,       a brighto  studen      is    very
+  E17@      1.1     1.7     0.6     1.1     1.3     2.3    10.9
+  r19@      1.0     1.0     0.3     0.9     1.2     2.1    12.7
+
+ctx:cold_use  (TE 26.7%)
+   tok  temperc       ,       a   coldo  person      is
+  E17@      0.9     2.2     0.9     2.0     7.4    12.0
+  r19@      0.7     1.0     0.4     1.3     6.8    15.7
+
+PER HEAD mediation, blocks 18-25: clean run with one head's output from the TE run.
+Top 8 heads by drop, as % of C_clean (TE for scale).
+light            TE  26.1 | L20H12 8.2  L22H15 5.2  L20H6 3.4  L18H15 1.9  L21H4 1.3  L20H5 0.6  L20H4 0.5  L23H3 0.4
+hard             TE  18.2 | L22H15 5.1  L20H12 3.8  L20H6 2.0  L18H15 1.6  L18H14 1.0  L18H13 0.9  L22H8 0.9  L25H14 0.8
+ctx:light_use    TE  22.6 | L22H15 3.8  L20H12 2.7  L23H3 1.3  L18H15 1.2  L19H6 1.2  L18H14 1.1  L21H15 0.8  L22H11 0.7
+ctx:light_is     TE  15.9 | L20H12 2.8  L22H15 2.2  L20H4 1.1  L18H15 0.7  L20H6 0.7  L21H15 0.5  L23H3 0.5  L22H11 0.4
+ctx:bat          TE  21.5 | L22H15 3.0  L20H4 2.4  L18H15 1.1  L21H15 0.8  L21H4 0.8  L19H6 0.7  L20H12 0.7  L20H5 0.5
+ctx:bank         TE  28.0 | L22H15 4.6  L20H4 2.9  L20H12 2.6  L18H13 1.9  L21H4 1.9  L18H15 1.8  L19H6 1.2  L22H10 1.0
+ctx:hard_use     TE  24.8 | L22H15 3.8  L18H14 2.2  L18H15 1.6  L20H4 1.3  L22H11 1.0  L19H6 0.8  L18H13 0.8  L21H4 0.7
+ctx:bright_use   TE  19.6 | L22H15 3.6  L18H15 1.9  L20H12 1.8  L18H14 0.9  L21H4 0.7  L19H6 0.7  L20H6 0.7  L20H4 0.6
+ctx:cold_use     TE  26.7 | L22H15 6.6  L18H15 4.4  L20H12 2.8  L18H14 2.1  L19H6 1.5  L20H6 1.4  L21H4 1.3  L23H3 1.3

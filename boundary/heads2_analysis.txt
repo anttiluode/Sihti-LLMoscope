@@ -1,0 +1,94 @@
+SCREEN (clean C > 0.5 kept)
+  ctx:light_use      kept 12/12  mean C_clean   6.27
+  ctx:light_is       kept 12/12  mean C_clean   4.83
+  ctx:bat            kept 12/12  mean C_clean   5.70
+  ctx:bank           kept 12/12  mean C_clean   5.16
+  ctx:hard_use       kept 12/12  mean C_clean   4.37
+  ctx:bright_use     kept 12/12  mean C_clean   3.20
+  ctx:cold_use       kept 12/12  mean C_clean   2.16
+  opp                kept 54/54  mean C_clean  11.26
+  syn                kept 16/16  mean C_clean   6.40
+
+ERASURE drop of C (all positions, % of C_clean) for the watched heads
+task                 n     Cc  gap% |   L20H6  L20H12   L20H7  L20H13   L17H0  L17H12   L21H2  L22H15
+light (ctx+opp)     24   6.72    31 |    19.1    23.5    -4.2     0.1    20.0    26.1     0.0    12.5
+hard (ctx+opp)      24   5.14    17 |    25.3    12.0    -4.0    -0.0    11.5    18.2     0.1    17.6
+capital             64  11.57     0 |     0.1     1.4    -0.1    46.2    -0.1     3.2     3.6     0.7
+ctx:light_use       12   6.27     8 |     9.6    11.9    -4.7    -0.2    -0.7    22.6    -0.1    11.2
+ctx:light_is        12   4.83    -2 |    10.9    14.1    -3.0     0.1    -0.7    15.9     0.2     9.2
+ctx:bat             12   5.70    39 |     1.8     2.8    -1.3     1.3    -0.4    21.5    -0.1    13.0
+ctx:bank            12   5.16    42 |     3.3     6.5    -2.2     2.2    -0.8    28.0     0.2    13.9
+ctx:hard_use        12   4.37    14 |     5.9     6.1    -2.9     0.3     4.8    24.8    -0.0    14.1
+ctx:bright_use      12   3.20    14 |     7.6    16.6    -5.0    -0.4    -2.2    19.6     0.0    15.4
+ctx:cold_use        12   2.16    23 |     8.5     7.0    -3.9    -0.6     0.0    26.7     0.0    25.7
+opp                 54  11.26     0 |    10.5     9.4    -1.3     0.0     6.5     4.2     0.0     5.7
+syn                 16   6.40    -3 |    15.8    13.2    -1.5     0.1    -3.1     4.4     0.0    10.8
+
+ERASURE at the last position only
+light (ctx+opp)    |    16.6    20.9    -3.2     0.0    19.3     9.0     0.1    11.3
+hard (ctx+opp)     |    21.9    11.0    -2.9    -0.0    11.0     7.0     0.1    16.5
+capital            |     0.0     1.3    -0.1    41.1    -0.1     0.9     3.5     0.7
+ctx:light_use      |     4.0     7.7    -2.2    -0.2    -0.6     9.8    -0.0     9.9
+ctx:light_is       |     8.2    10.6    -1.7     0.1    -0.6     6.6     0.1     7.4
+ctx:bat            |     0.9     2.2    -0.8     0.8    -0.3     9.6    -0.1    11.5
+ctx:bank           |     2.3     4.7    -1.7     1.5    -0.4    10.8     0.2    11.7
+ctx:hard_use       |     2.3     4.7    -1.7     0.3     5.1    12.9    -0.0    12.9
+ctx:bright_use     |     5.3    13.5    -3.6    -0.4    -1.8    10.9     0.0    12.7
+ctx:cold_use       |     6.1     4.5    -2.7    -0.6     0.3    12.0     0.0    21.0
+opp                |    10.2     9.2    -1.1    -0.0     6.2     2.7     0.0     5.5
+syn                |    14.4    12.3    -1.2     0.0    -2.6     2.0     0.0    10.4
+
+BLOCK-20 V-READ (x1000): total and heads 6, 7, 12, 13, from suffix (mid) and from the cue position
+task                src   total      H6      H7     H12     H13   (H6+H12)/total
+light (ctx+opp)     mid    48.0    25.2    -7.9    28.5    -0.0     1.12
+light (ctx+opp)     cue    88.7    47.7    -8.4    41.2    -0.2     1.00
+hard (ctx+opp)      mid    31.6    18.2    -4.8    16.2    -0.1     1.09
+hard (ctx+opp)      cue    51.0    46.2    -6.5     7.7    -0.3     1.06
+capital             mid     0.4    -0.0    -0.0     0.1     0.2     0.23
+capital             cue   258.3     0.7    -1.6    15.3   238.5     0.06
+ctx:light_use       mid    12.8     5.1    -6.5    13.6    -0.2     1.46
+ctx:light_use       cue    52.2    41.1   -12.2    26.7    -1.7     1.30
+ctx:light_is        mid     3.5     2.7    -5.4     4.5     0.1     2.03
+ctx:light_is        cue    51.4    28.1    -8.8    26.0     0.4     1.05
+ctx:bat             mid    51.1     6.9    -3.0    -3.0     1.2     0.08
+ctx:bat             cue    11.1     3.4    -1.4    -0.3     1.7     0.28
+ctx:bank            mid    35.6     6.7    -2.3    13.3     1.2     0.56
+ctx:bank            cue    17.2     2.2    -0.9     6.7     2.8     0.52
+ctx:hard_use        mid    13.6     2.0    -1.5     7.6     0.1     0.70
+ctx:hard_use        cue    37.5    24.2    -5.4     6.7    -0.2     0.82
+ctx:bright_use      mid     6.9     4.4    -4.7     4.5    -0.0     1.29
+ctx:bright_use      cue    35.0    12.1    -5.0    27.5    -0.1     1.13
+ctx:cold_use        mid     1.7     0.9    -1.5     2.3    -0.6     1.84
+ctx:cold_use        cue    15.2     9.1    -3.1     9.4     0.2     1.21
+opp                 mid    -0.1     0.0    -0.0     0.0     0.0    -0.21
+opp                 cue   117.6    64.4    -9.2    56.4     0.1     1.03
+syn                 mid     0.1     0.2    -0.2     0.0     0.0     2.86
+syn                 cue   117.0    61.0    -5.7    59.0     0.4     1.02
+
+ATTENTION from last token, block 20 (mass on cue / on suffix-mid), heads 6, 12, 13
+light (ctx+opp)    H6 0.30/0.50  H12 0.26/0.65  H13 0.01/0.02
+hard (ctx+opp)     H6 0.27/0.60  H12 0.12/0.75  H13 0.01/0.01
+capital            H6 0.03/0.05  H12 0.17/0.04  H13 0.80/0.01
+ctx:light_use      H6 0.20/0.16  H12 0.33/0.37  H13 0.03/0.04
+ctx:light_is       H6 0.32/0.38  H12 0.34/0.35  H13 0.02/0.05
+ctx:bat            H6 0.05/0.18  H12 0.06/0.32  H13 0.07/0.16
+ctx:bank           H6 0.07/0.26  H12 0.12/0.56  H13 0.08/0.13
+ctx:hard_use       H6 0.18/0.22  H12 0.22/0.52  H13 0.01/0.02
+ctx:bright_use     H6 0.14/0.27  H12 0.28/0.27  H13 0.03/0.09
+ctx:cold_use       H6 0.11/0.33  H12 0.16/0.50  H13 0.02/0.11
+opp                H6 0.56/0.00  H12 0.68/0.00  H13 0.02/0.00
+syn                H6 0.60/0.03  H12 0.70/0.01  H13 0.03/0.01
+
+TOP 6 heads by erasure (all positions), blocks 10-25
+light (ctx+opp)    L17H12 26  L20H12 23  L17H0 20  L20H6 19  L22H15 13  L21H4 6
+hard (ctx+opp)     L20H6 25  L17H12 18  L22H15 18  L20H12 12  L17H0 12  L25H14 11
+capital            L20H13 46  L11H9 4  L21H2 4  L18H13 3  L17H12 3  L22H9 3
+ctx:light_use      L17H12 23  L10H4 15  L20H12 12  L22H15 11  L20H6 10  L15H5 10
+ctx:light_is       L17H12 16  L20H12 14  L25H14 12  L20H6 11  L22H15 9  L25H5 5
+ctx:bat            L17H12 22  L22H15 13  L20H4 11  L21H4 8  L21H15 5  L19H6 4
+ctx:bank           L17H12 28  L21H4 14  L22H15 14  L20H12 7  L18H7 6  L20H4 6
+ctx:hard_use       L17H12 25  L10H4 15  L22H15 14  L16H13 7  L22H11 7  L20H12 6
+ctx:bright_use     L17H12 20  L20H12 17  L22H15 15  L25H14 13  L21H4 11  L25H6 9
+ctx:cold_use       L17H12 27  L22H15 26  L10H4 11  L17H2 10  L21H4 10  L16H13 10
+opp                L23H11 11  L20H6 10  L20H12 9  L22H8 9  L25H14 8  L17H0 6
+syn                L21H15 22  L22H9 19  L20H6 16  L20H12 13  L17H1 13  L22H15 11

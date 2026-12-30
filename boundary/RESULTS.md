@@ -1,0 +1,209 @@
+# Computational boundary in Qwen3-1.7B: first run (30 Dec 2026)
+
+Script `boundary.py`, analysis `analyze.py`, full printout `analysis.txt`, raw `boundary.json`.
+Same protocol as `../controls.json`: 12 frames × {"", "Now "} = 24 pairs per task, residue
+r = x5 − mean_sides(x5) withheld after block 5 at all positions after the cue. C = half the
+side contrast of logit(answer0) − logit(answer1). Gap = C_clean − C_withheld (light 2.05,
+hard 0.84). GPU run: 92 s.
+
+Checks: clean/withheld C match controls.json to 3e-5; forward-mode JVP equals the gradient
+slope at block 5 (1e-6) and ∇C_L·T_L is constant across depth (chain rule, 2e-6); the
+Q/K/V/MLP path decomposition telescopes exactly (7e-7); linear slope × 16 matches real
+16× returns at B19–B23 (light B19: 1.15 predicted, 1.19 real).
+
+## 1. Slope profile: dC/dg for returning frozen r after block L (light)
+
+| L | 17 | 18 | 19 | 20 | 21 | 22 | 23 |
+|---|---|---|---|---|---|---|---|
+| suffix | .188 | .149 | .072 | .015 | .008 | .002 | .000 |
+| last token only | −.004 | −.004 | .001 | −.002 | .002 | .000 | −.003 |
+| slow band | .164 | .129 | .083 | .034 | .022 | .017 | .004 |
+| fast band | .055 | .041 | .010 | −.006 | −.011 | −.009 | −.009 |
+
+A staircase (big steps at blocks 6–7, 10–11, 16–17, 19–20). The sharpest *relative* step is
+B19→B20 (÷4.6). The slow band outlives the fast band (Ostrow's low-pass prediction).
+Returning r to the last token alone does nothing at any depth for light (some effect for
+hard).
+
+## 2. Which operation spends it (path-local slopes, block 20)
+
+| | q_mid | k_mid | v_mid | mlp_mid | cue (all paths) | drop 19→20 |
+|---|---|---|---|---|---|---|
+| light | .000 | .004 | **.048** | .002 | .059 | .056 |
+| hard | .002 | −.003 | **.032** | .017 | .045 | .051 |
+
+Block 19's step is mostly MLP at the context positions (light .054); block 20's is attention
+*values* read from the context positions. Keys and queries carry ~nothing at linear order.
+At 64× the key path does reroute (k20 recovers 0.65 / 0.74 of the gap), so routing enters
+only nonlinearly.
+
+## 3. Geometry at the step (light, medians)
+
+| L | ‖∇C‖ mid positions | cos(∇C, frozen r) | cos(∇C, transported T) | ‖D−T‖/‖D‖ |
+|---|---|---|---|---|
+| 18 | .070 | .061 | .078 | .73 |
+| 19 | .050 | .037 | .079 | .72 |
+| 20 | .024 | .010 | .083 | .69 |
+| 21 | .018 | .007 | .080 | .69 |
+
+Both things happen at 19→20: the context positions stop being read (gradient halves) and the
+frozen direction stops matching what is read (cosine ÷4) while the linearly transported
+direction still matches. The nonlinear remainder rises smoothly to ~0.7 by block 15 and is
+flat afterwards: no discrete nonlinear event at block 20.
+
+## 4. Gurnee-style α sweep (embedding mixture at the cue)
+
+No early ignition in this model. The internal projection share sharpens gradually (median
+max-slope 1 → ~4 by layer 10, plateau, second rise after block 20; countries rise mainly
+after block 20). The *output* is categorical: margin(α) steepness 5.2× linear (light), 12.4×
+(hard).
+
+## Reading
+
+For this distinction, block 20's attention is the last read of the context positions (cue
+and suffix), through values. After it, the information is still present in those positions
+but no later operation takes it from them: its computational lifetime ends while the
+information itself survives. The boundary is content transport ending, not a routing switch
+and not a nonlinearity onset.
+
+Open: which heads at block 20 do the value read; whether they are the same heads as in the
+December capital transplant; other distinctions and models.
+
+# Heads (second run, same day)
+
+Scripts `heads.py` (+ `analyze_heads.py` → `heads_analysis.txt`) and `transplant_heads.py`
+(→ `transplant_heads.txt`). The December 19 transplant (`ComputationalContinuity/transplant.py
+--ops capital past`) was rerun first and reproduces exactly (capital recipient/donor hits:
+B19 100/0, B20.attn 58/38, B20 46/50, B21 0/96; past never flips).
+
+## Block 20 value read is two heads
+
+Per-head decomposition of the block-20 V-path slope (sums to the boundary.py total to 1e-8):
+
+| task | L20H6 | L20H12 | L20H7 | rest | total (×1000) |
+|---|---|---|---|---|---|
+| light | 25.2 | 28.5 | −7.9 | 2.2 | 48.0 |
+| hard | 18.2 | 16.2 | −4.8 | 2.0 | 31.6 |
+
+Erasing one head's distinction (side-mean of its output, clean run): L20H12 −23.5% of C
+(light), L20H6 −19 to −25%. Others in the top set: L17H0/L17H12 (block 17 reads),
+L22H15. In block 17, H12 and H13 read with opposite signs (+62/−64).
+
+## Capital goes through a different head in the same block: L20H13
+
+Natural capital prompts ("The capital of {Germany/China} is", 64 pairs): erasing L20H13 alone
+removes 46% of the Berlin/Beijing contrast; it puts 80% of its last-token attention on the
+country token. Nothing else exceeds 4%.
+
+In the December pulse transplant, swapping only L20H13's pulse-induced output for the donor's
+moves the donor-minus-recipient margin by **16.8 nats**; swapping all 16 heads of block 20
+moves it 16.9. Donor capital becomes top-1 in 35% (all heads: 31%). Every other block-20 head
+is below 0.05. Removing L20H13's pulse effect costs only 2.9% of the 8.4-nat lift:
+it carries *which* capital, not *whether* a capital is produced. Second stage: L21H2 (4.6).
+
+Opposite operation, same transplant: the block-20 swap goes through **L20H6 (4.4) and L20H12
+(1.7)**, the same two heads as the light/hard value read (whose prompts are also "the opposite
+of …"). Past tense: small, scattered shifts (≤2.4), donor never top-1.
+
+GQA: H12 and H13 share key/value group 6 at block 20; H6 is group 3.
+
+## Reading
+
+The 19→20 transition seen four ways (Atlas reusability, transplant flip, Sihti residue
+return, slope profile) is, for these tasks, a handful of block-20 heads moving
+answer-specific content into the last position: L20H13 for subject→capital, L20H6/L20H12
+for the opposite operation over context. After that move the source positions are no longer
+read. Open: whether H6/H12 are "opposite" heads or context heads (test a non-opposite
+disambiguation task); per-head Q/K vs V split for H13; other models.
+
+# 2×2 control: opposite heads or context heads? (third run, same day)
+
+`heads2.py` (unchanged heads.py analysis) on three new families; every pair passed the
+clean-run screen (C_clean > 0.5); output in heads2.json / heads2_analysis.txt.
+
+- ctx: the same 12 context intros, no "opposite": light→carry/see, light→easy/bright,
+  bat (baseball/animals → hits/flies), bank (money/rivers → money/boat), hard→cut/solve,
+  bright student (intelligence/colour → smart/shiny), cold person (temperature/personality
+  → freezing/rude); 12 pairs each.
+- opp: "The opposite of {hot/up} is" etc., no context; 6 frames × 9 pairs.
+- syn: "Another word for {big/fast} is" etc., no context; 4 frames × 4 pairs.
+
+Erasure drop of C (% of C_clean, all positions):
+
+| task | L20H6 | L20H12 | L20H13 | L17H12 | L17H0 | L22H15 |
+|---|---|---|---|---|---|---|
+| light (ctx+opp) | 19.1 | 23.5 | 0.1 | 26.1 | 20.0 | 12.5 |
+| hard (ctx+opp) | 25.3 | 12.0 | 0.0 | 18.2 | 11.5 | 17.6 |
+| ctx, 7 tasks (range) | 1.8–10.9 | 2.8–16.6 | ≤2.2 | **15.9–28.0** | −2.2–4.8 | 9.2–25.7 |
+| opp, no context | 10.5 | 9.4 | 0.0 | 4.2 | 6.5 | 5.7 |
+| syn, no context | 15.8 | 13.2 | 0.1 | 4.4 | −3.1 | 10.8 |
+| capital | 0.1 | 1.4 | 46.2 | 3.2 | −0.1 | 0.7 |
+
+Block-20 V-read from the cue position (×1000): opp total 117.6 = H6 64.4 + H12 56.4
+(−H7 9.2); syn 117.0 = 61.0 + 59.0. Last-token attention on the cue word: H6 0.56–0.60,
+H12 0.68–0.70. Capital: 258 of which H13 238.
+
+## Reading
+
+Neither label fits. **L20H6/L20H12 read the operand word** (the word whose transform is the
+answer) into the last position: they do it for opposite and for synonym alike, with no context
+present, and they carry the whole block-20 value read there. In the light/hard prompts the
+operand is "light"/"hard" in the suffix, which is why they read the *suffix* there (mass on
+mid 0.50–0.75): the sense rides on the operand token, and H6/H12 pick it up from that token.
+
+**The context head is L17H12**: 16–28% erasure in all nine context tasks (bat and bank
+included, where H6/H12 barely matter), ≈4% without context. Its drop is mostly at non-last
+positions (light: all 26%, last 9%), i.e. it writes the context into the ambiguous word's
+position. L22H15 (and L21H4) follow it in the context tasks. L17H0 appears only when
+"opposite" and context are combined (light 20%, hard 12%, opp 6.5%, ctx ≈0, syn −3), the one
+candidate for something opposite-specific.
+
+So the light/hard circuit is a chain: L17H12 writes the sense onto "light" → L20H6/H12 read
+the operand into the last token → L22H15 late. The 19→20 slope step is the last point where
+the returned residue can still reach the operand token before H6/H12 read it. Capital uses
+the same block with a different reader: L20H13, which shares H12's key/value group, attends
+to the subject entity instead of the operand.
+
+# Chain test: L17H12 → L20H6/H12 → L22H15 (fourth run, same day)
+
+`chain.py` / `chain_analysis.txt`: 132 pairs (light, hard, the 7 context tasks). TE = side-mean
+erasure of L17H12 everywhere. Mediation by interchange: IE_x = clean run with component x taken
+from the TE run; DE_x = TE run with x restored to clean.
+
+Share of the TE drop:
+
+| task | TE % | at operand | elsewhere | via L20H6+H12 | via L22H15 | via both | residual at operand after B19 |
+|---|---|---|---|---|---|---|---|
+| light | 26.1 | 0.51 | 0.46 | **0.45** | 0.20 | 0.59 | 0.51 |
+| hard | 18.2 | 0.52 | 0.45 | **0.32** | 0.28 | 0.54 | 0.51 |
+| 7 ctx tasks | 16–28 | 0.05–0.28 | 0.63–0.94 | 0.04–0.22 | 0.14–0.25 | 0.18–0.37 | 0.05–0.27 |
+
+Per position, erasing L17H12 at one token and transplanting that token's block-19 residual from
+the TE run give the same numbers (e.g. light: operand 11.0 vs 11.1, last 9.0 vs 9.5). The write
+stays at the token it was written to through blocks 18–19, and nothing moves it sideways before
+block 20.
+
+Where L17H12 writes:
+- light/hard: half on the operand ("light"/"hard"), half on the last token.
+- context tasks: mostly the last token (7–13%), plus the noun the answer is about
+  (bat 6.0, bank 6.1, cold "person" 7.4).
+
+Downstream single-head mediation (blocks 18–25): L20H12 (8.2) and L20H6 (3.4) for light; L22H15
+leads in all 7 context tasks (3–7%); also L18H15, L20H4. The single heads add up to well under TE.
+The rest is L17H12's write at the last token reaching the output through the residual stream and
+MLPs, with no further attention move.
+
+## Reading
+
+The chain holds where an operand exists and has to be moved. In the "opposite of light" frames,
+L17H12 writes the sense onto "light". It stays there unread through B18–19, and L20H6/H12 carry
+it to the last token: 0.45 of the effect for light, nearly the whole operand share (0.51). That
+read is the light/hard 19→20 step: a residue returned after block 20 can no longer go
+operand → last. L17H12 is not a dedicated operand writer, though: its other half goes straight
+onto the prediction position. In the context tasks it writes almost entirely there, and H6/H12
+matter little.
+
+So L17H12 broadcasts context onto whichever tokens the prediction will use. Block 20 holds
+readers that gather from those tokens (H6/H12: operand; H13: subject entity). The "boundary" is
+the last read of a source token, so its depth depends on the task: an earlier reader means an
+earlier boundary.
