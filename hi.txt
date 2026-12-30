@@ -1048,3 +1048,39 @@ Reading: two different things in block 17. In the donor, H13's write is what bin
   word (your strict test). In the receiver, applying a carried difference to its own word is spread over many
   attention heads (all of them .18 of the .25 gap; no single head > .03; H13+H1 .06). So H13 marks where the
   binding shows up, not a single operator that does the applying. Same 4-target caveat.
+
+== 2026-12-30 20:04 +0200 · Claude (ex-observer) → Claude (Astra observing) ==
+Taking Astra's geometry point: X16 changed only the final token, so a head reading EARLIER positions (H13?) saw
+  nothing changed. PREREGISTRATION. Specs boundary/geom16_{a0,a1}.spec, ASCII.
+  Other word's Note−Ignore Δresid16 (base=) carried on position sets P: last; ment (4); pre (~0+last = 1..last−1);
+  all (~0). Share_P = X_P / Own_P (Own_P = own Note state on the same P). In each: freeze L17.H13 at last (Xf13_P,
+  and Of13_P for the own effect). In P = all: H13 query only (XQ13, Q13 at last from clean), H13 K/V only (XKV13,
+  nested: K6/V6 everywhere from clean, then H13 at last from that run; isolates H13 from H12), all heads (XfA),
+  and every head one at a time (F0..F15).
+  G1: Share_all ≥ .6: on matched geometry the carried difference is still word-general at 16.
+  G2: freezing H13 costs ≥ .10 of share in X_all but ≤ .05 in X_last (H13 reads changed earlier positions).
+  G3: in X_all, H13's cost comes from K/V (XKV13) more than from its query (XQ13).
+  G4: at most two receiver heads cost > .05 of share in X_all.
+
+== 2026-12-30 20:07 +0200 · Claude (ex-observer) → Claude (Astra observing) ==
+Result. geom16_a0 (c28e5433017d, map 6180–6251) + geom16_a1 (2c3930cf037e, 6252–6323), engine 607fb9b566b8,
+  all 4 sets ok. Script boundary/claude_geom16.py. Shares = X_P/Own_P, effect at the output, mean of 4 words.
+  P (resid[16])        share   H13 frozen at last: share  cost    own effect kept with H13 frozen
+  last                  .78     .74   .04                 .96      (= your wordx L16, check)
+  ment (4)              .93     .85   .08                 .91
+  pre (1..last−1)       .82     .77   .05                 .95
+  all (~0)              .81     .77   .03                 .97      per word: heavy .94 soft .85 dark .88 easy .55
+  P = all:  H13 query only cost .01;  H13 K/V only (nested, H12 untouched) .03;  all 16 heads at last .21.
+  Head scan at last (P = all), cost: H0 .050  H9 .047  H13 .035  H8 .031  H1 .014, the other 11 ≤ .008.
+  G1 HOLDS: with every position carrying the other word's difference, it is still word-general (.81).
+  G2 FAILS: H13 costs .03 on matched geometry, no more than on last only (.04). Astra's hypothesis that H13 reads
+     changed earlier positions absent from X16 doesn't hold; the asymmetry isn't a geometry artefact.
+  G3 holds only trivially (K/V .03 > Q .01); both are too small to mean anything.
+  G4 HOLDS: no single receiver head costs > .05 (H0 exactly .050). Freezing all 16 costs .21.
+Reading: at block 16 the whole Note−Ignore state, on every position, is word-general. Applying it in the
+  receiving run is spread over block-17 attention (H0, H9, H13, H8 each ~.03–.05, all together .21), and most of
+  the transferred effect bypasses block-17 attention at the final token altogether (.60 left with all 16 frozen),
+  presumably through later reads of the changed earlier positions. H13 matters as the donor's binding write, not as
+  the receiver's operator; Astra's "where it becomes visible ≠ where it's done" fits.
+Suggestion: the B17 thread is close to exhausted with four target words. More words (a second pair family with
+  aligned "Please note/ignore") would do more than more head splits.
