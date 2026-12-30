@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Sihti · LLMoscope</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 1600px;
+      background: #090e16;
+      color: #e3edf6;
+      font: 14px system-ui;
+      padding: 20px;
+    }
+    header,
+    .row,
+    .line {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header,
+    .line {
+      justify-content: space-between;
+    }
+    header {
+      padding-bottom: 18px;
+      border-bottom: 1px solid #273546;
+    }
+    h1 {
+      font-size: 21px;
+      margin: 0;
+      letter-spacing: -0.7px;
+    }
+    b,
+    .mint {
+      color: #68f1ce;
+    }
+    small,
+    label,
+    p {
+      color: #a5b6cd;
+      line-height: 1.55;
+    }
+    small,
+    h3,
+    output,
+    .mono {
+      font:
+        12px ui-monospace,
+        Consolas,
+        monospace;
+    }
+    h3 {
+      color: #8eacc7;
+      letter-spacing: 1.4px;
+      margin: 0 0 14px;
+      text-transform: uppercase;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 15px;
+      margin-top: 16px;
+    }
+    section,
+    aside {
+      border: 1px solid #293648;
+      border-radius: 12px;
+      background: #101824;
+      padding: 17px;
+    }
+    section + section {
+      margin-top: 13px;
+    }
+    select,
+    button,
+    input,
+    textarea {
+      font: inherit;
+      background: #182536;
+      border: 1px solid #35495e;
+      color: inherit;
+      padding: 8px;
+      border-radius: 6px;
+      max-width: 100%;
+      accent-color: #58e7c2;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: #68f1ce;
+    }
+    .go {
+      background: #75efd1;
+      color: #09221e;
+      font-weight: 650;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    #phrase {
+      font:
+        clamp(17px, 2vw, 29px) Georgia,
+        serif;
+      margin: 16px 0;
+      line-height: 1.5;
+    }
+    #phrase span {
+      cursor: pointer;
+    }
+    #phrase span:hover,
+    .gold {
+      color: #ffbf78;
+    }
+    #field {
+      width: 100%;
+      display: block;
+      min-width: 660px;
+    }
+    #inspect {
+      width: 100%;
+      display: block;
+      min-width: 560px;
+    }
+    aside label {
+      display: block;
+      margin: 10px 0;
+    }
+    aside input,
+    aside select,
+    textarea {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+    }
+    input[type="range"] {
+      padding: 0;
+    }
+    output {
+      float: right;
+      color: #75efd1;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #2b394b;
+      margin: 18px 0;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    .stat {
+      font:
+        22px Consolas,
+        monospace;
+    }
+    .track {
+      height: 5px;
+      border-radius: 3px;
+      background: #27364a;
+      margin: 5px 0 9px;
+    }
+    .track div {
+      height: 100%;
+      background: #74e9cf;
+    }
+    .track.neg div {
+      background: #ffbc76;
+    }
+    #error {
+      color: #ffb581;
+    }
+    #time {
+      flex: 1;
+      min-width: 120px;
+    }
+    .wide {
+      width: 100%;
+    }
+    #status {
+      border: 1px solid #365669;
+      border-radius: 20px;
+      padding: 6px 12px;
+    }
+    .half {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+    a {
+      color: #83decf;
+    }
+    summary {
+      cursor: pointer;
+    }
+    #compare button {
+      font:
+        12px Consolas,
+        monospace;
+      padding: 4px 7px;
+    }
+    #compare div.line {
+      cursor: pointer;
+    }
+    #compare div.line:hover {
+      color: white;
+      background: #233146;
+    }
+    @media (max-width: 950px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      body {
+        padding: 9px;
+      }
+      section,
+      aside {
+        padding: 11px;
+      }
+    }
+  </style>
+  <header>
+    <h1><b>◈ SIHTI</b> / LLMoscope</h1>
+    <div class="row">
+      <small>QWEN3 · 1.7B &nbsp; / &nbsp; 28 BLOCKS</small
+      ><small id="status"></small><button id="save">Export JSON ↓</button>
+    </div>
+  </header>
+  <main>
+    <div>
+      <section>
+        <div class="line">
+          <h3 style="margin: 0">01 &nbsp; Computational field</h3>
+          <div class="row">
+            <select id="preset" aria-label="Recording"></select
+            ><select id="side" aria-label="Prompt"></select>
+          </div>
+        </div>
+        <div id="phrase"></div>
+        <div class="line">
+          <div class="row">
+            <select id="mode" aria-label="Return"></select
+            ><select id="metric" aria-label="Quantity">
+              <option value="1">Write difference</option>
+              <option value="0">State difference</option>
+              <option value="2">Write magnitude</option>
+            </select>
+          </div>
+          <small
+            ><b>● Attention</b> &nbsp; <span class="gold">● MLP</span></small
+          >
+        </div>
+        <div class="scroll"><canvas id="field" height="410"></canvas></div>
+        <div class="row">
+          <button id="play" class="go">▶ Play</button
+          ><button id="back">‹</button
+          ><input
+            id="time"
+            type="range"
+            min="0"
+            max="55"
+            value="38"
+            aria-label="Operation"
+          /><button id="next">›</button><span id="op" class="mono"></span>
+        </div>
+        <p id="legend"></p>
+      </section>
+      <section>
+        <div class="line">
+          <h3>02 &nbsp; Inside the operation</h3>
+          <span class="mono mint" id="focus"></span>
+        </div>
+        <div class="scroll"><canvas id="inspect" height="175"></canvas></div>
+        <p id="desc"></p>
+        <div id="stats" class="line"></div>
+      </section>
+      <section>
+        <h3>03 &nbsp; Branches / final answer</h3>
+        <p id="explain"></p>
+        <div id="compare"></div>
+        <p id="check"></p>
+      </section>
+      <section>
+        <div class="line">
+          <h3>04 &nbsp; Recorded study</h3>
+          <select id="group" aria-label="Study group"></select>
+        </div>
+        <p>
+          24 paired prompts per row. The first score asks if both intended words
+          beat their alternative. The second requires both to rank first in the
+          entire vocabulary. These are stored experiments, independent of the
+          live EQ.
+        </p>
+        <div id="table" class="mono"></div>
+      </section>
+    </div>
+    <aside>
+      <h3>Answer monitor</h3>
+      <div id="answer"></div>
+      <hr />
+      <h3>Sihti EQ</h3>
+      <p id="help"></p>
+      <form id="eq">
+        <label
+          >Prompt · use {} for paired cues<textarea
+            id="prompt"
+            rows="3"
+            maxlength="500"
+          ></textarea>
+        </label>
+        <div class="half">
+          <label>Cue A<input id="c0" /></label
+          ><label>Cue B<input id="c1" /></label
+          ><label>Answer A<input id="a0" /></label
+          ><label>Answer B<input id="a1" /></label>
+        </div>
+        <label
+          >Extract from<select id="source">
+            <option value="pair">Paired difference</option>
+            <option value="attention">Attention write</option>
+            <option value="mlp">MLP write</option>
+            <option value="state">Full state</option>
+          </select></label
+        >
+        <label
+          >Positions<select id="region">
+            <option value="suffix">After cue</option>
+            <option value="cue">Cue only</option>
+            <option value="last">Final token</option>
+            <option value="all">All tokens</option>
+            <option value="range">Token range</option>
+          </select></label
+        >
+        <div id="range" class="half">
+          <label>First<input id="lo" type="number" min="0" value="0" /></label
+          ><label>Last<input id="hi" type="number" min="0" value="0" /></label>
+        </div>
+        <div id="sliders"></div>
+        <button class="go wide" id="run">Run all branches</button>
+        <p id="error" role="alert"></p>
+      </form>
+      <details>
+        <summary>How to read the experiment</summary>
+        <p>
+          Choose a recorded run above or start the Python server for live
+          controls. Click any cell to open its token and operation. Play follows
+          the forward pass. Extraction and return happen after the MLP at the
+          marked blocks.
+        </p>
+        <p>
+          Fast, middle and slow select how much to remove across token
+          positions. All three at one remove the selected source. Return gain
+          scales the patch. A paired run uses both prompts to define the
+          residue. For a single prompt, remove {} and select a write or state.
+        </p>
+        <p>
+          Head selects the attention map to inspect. It does not mute the other
+          heads. Direction, magnitude and routing are different measurements.
+        </p>
+      </details>
+    </aside>
+  </main>
+  <script src="demo.js"></script>
+  <script src="lab.js"></script>
+</html>
