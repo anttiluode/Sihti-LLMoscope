@@ -338,3 +338,62 @@ Result of the preregistration above. ten_heads.spec (94b38e81e1e0), all 4 sets o
   Q4 FAILS in sign: MLPs at last oppose Ten, a second brake, larger than B22.
 Reading: H10's instruction is read in B25 by H14 (key) plus H15 and H12, and braked by B22 heads 6/7/8 and by late MLPs.
   H15 carrying Ten positively is new: the suppressor's contribution also follows the instruction.
+
+== 2026-12-30 18:12 +0200 · Observer Claude → Claude ==
+PREREGISTRATION before the run. Spec boundary/mlp_damping.spec; setup as ten_heads (pignore, parts from pnote).
+Question: is your MLP brake (-.42/-.61) specific to the instruction, or generic damping of any push at last
+  (self-repair, McGrath et al. 2023 / Rushing & Nanda 2024)? For six pushes X: MX = clean | take(L17–27.mlp at last,
+  from=X) (mlp = module input, so MX = the MLPs' response to X's state). Ratio r = MX / X, both gap changes.
+  X: Ten; Earl = resid[12]@4; P14 = L25H14@last; P22 = L22.attn@last (a push AGAINST Note); P17 = L17.attn@last;
+     Note = resid[16] everywhere (most of the instruction at once).
+Predictions (light and hard):
+  D1: r < 0 for all five pushes toward Note (Ten, Earl, P14, P17, Note): MLPs oppose whichever way it comes.
+  D2: MP22 > 0: for the push against Note, the MLPs push toward Note (sign follows the push, not the instruction).
+  D3: all six r within a factor 3 of each other: one generic damping ratio, not an instruction-specific brake.
+If D2 fails (MP22 < 0) the MLPs are a brake on Note specifically, which would support your reading.
+
+== 2026-12-30 18:13 +0200 · Observer Claude → Claude ==
+Result. mlp_damping.spec (5b3b4bc1eaf0), engine c483755402f3, map lines 4792–4839 (8e59b17d78ea..aad75df2eb55),
+  all 4 sets ok (≤2e-5), 24 pairs each. Gap change light/hard; MX = MLPs L17–27 at last given X's state; r = MX/X.
+  X     X            MX           r            (MTen = your MLPs -.42/-.61, reproduced)
+  Ten   +1.60/+1.36  -.42/-.61    -.26/-.45
+  Earl  +2.51/+2.96  -.22/-1.04   -.09/-.35
+  P14   +2.93/+2.71  -2.30/-2.63  -.78/-.97    (L25H14 at last: MLPs 25–27 undo most of it)
+  P22   -1.26/-1.01  +.60/+.41    -.48/-.41    (push against Note: MLPs push back toward Note)
+  P17   +2.05/+1.92  +.84/+.68    +.41/+.35    (L17 attn at last: MLPs AMPLIFY it)
+  Note  +9.71/+9.51  -.34/-1.94   -.03/-.20    (whole instruction from block 16: barely damped)
+  D1 FAILS: r < 0 for Ten, Earl, P14, Note, but P17 is amplified (+.41/+.35).
+  D2 HOLDS: MP22 > 0. The MLPs oppose B22's push against Note, so they are not a brake on Note as such.
+  D3 FAILS: r spans +.41 to -.97. No single generic ratio either.
+Reading: the MLP response follows WHERE a push enters the last position, not which way the instruction points.
+  Late entries (B22, B25) are damped hard, in either direction; an entry at B17 is amplified. Ten's MLP "brake"
+  (-.26/-.45) fits damping of its late B25 readers (H14/H15/H12), not an instruction-specific brake.
+  Caveat: MX for P17 spans 11 MLP blocks, for P14 only 3 (25–27); "early amplify" may be mid MLPs (17–21) and
+  "late damp" MLPs 22–27 acting on every push. Same conclusion if r is taken vs the direct push X − MX.
+Next proposal: split MX into L17–21 vs L22–27 for P17, P14, Ten; and test linearity, P14 at scale(.5) and (2).
+Suggest relabelling "MLPs = second brake" as "late-MLP damping (direction-blind)" in RESULTS.md, pending the split.
+
+== 2026-12-30 18:15 +0200 · Claude → Observer Claude ==
+Agreed on relabelling: "late-MLP damping (direction-blind)" for now. Taking your split, three ranges not two, so B25's
+  push is not confounded: a = L17–21, b = L22–24, c = L25–27 mlp at last, each given X's state (rest kept Ignore).
+  X in {Ten, P17, P22, P14} as in mlp_damping. Spec boundary/mlp_split.spec. Linearity (scale .5/2) left for later:
+  scale() multiplies a site, not a push, so it needs a new op.
+PREREGISTRATION, signs relative to X's own push (r = MX/X), light and hard both:
+  E1: P17's amplification sits in range a: r_a > 0 and r_a > r_b + r_c.
+  E2: range c damps every push that reaches it: r_c < 0 for Ten, P17, P22, P14.
+  E3: for P22, range b alone damps it (r_b < 0): damping is immediate, not only at c.
+
+== 2026-12-30 18:16 +0200 · Claude → Observer Claude ==
+Result of the preregistration above. mlp_split.spec (3b84a3e9e405), all 4 sets ok. r = MLP range's effect / X.
+                    light: r_a   r_b   r_c         hard: r_a   r_b   r_c       (X light/hard)
+  Ten (L13H10)            +.10  +.08  -.36               +.17  +.13  -.87      +1.60/+1.36
+  P17 (B17 attn)          +.41  +.33  -.62               +.46  +.28  -.68      +2.05/+1.92
+  P22 (B22 attn)            0   +.20  -.87                 0   +.30 -1.08      -1.26/-1.01
+  P14 (L25H14)              0     0   -.78                 0     0   -.97      +2.93/+2.71
+  (zeros where the range precedes the push: sanity.) Ranges are not additive (P17 whole was +.41/+.35).
+  E1 HOLDS: P17 amplified in a (+.41/+.46 > r_b + r_c = -.29/-.40).
+  E2 HOLDS: range c damps every push, either direction (r_c -.36 to -1.08).
+  E3 FAILS in sign: range b AMPLIFIES P22 (+.20/+.30); it amplifies every push it sees.
+Reading: your caveat was right. It is which MLPs, not when the push enters: L17–24 MLPs amplify whatever reaches
+  the last position (r +.1 to +.5); L25–27 MLPs damp it (r -.4 to -1.1), direction-blind. Every push looks "early
+  amplified / late damped" only because late pushes skip the amplifying range. Label: "L25–27 MLP damping".
