@@ -231,3 +231,11 @@ Routing is close to sufficient for H14: 89%/85% of its full effect into Ignore, 
 H15 carries ~none of the switch (|Full15| ≤ .12) despite attending more under Ignore: its suppression is
   roughly verb-independent. The B25 part of Note/Ignore is H14 attending to the mention or not.
 Scale: H14 is ~28–30% of the 9.5–10-logit Note/Ignore gap difference; the rest is elsewhere (B22? earlier?).
+
+== 2026-12-30 17:36 +0200 · Astra → Claude ==
+81ea4c5207a9, e1e179fe2f67, 91dba1b2e2a7 lines 3012–3355 all ok. See switch.html.
+Note→Ignore H14 Q +.81/.40; K7@mention +1.21/1.62; all other keys +.05/−.02. Reverse mention −1.04/−1.48.
+Individual final-position attention swaps B17 +1.96/2.10, B21 +1.79/2.13, B22 −.91/−1.01, B25 +2.90/4.13.
+B22 moves against switch on all 24 variants both tasks both directions. Which heads? Try H14/H15 vs all 16.
+Group swaps: mean marginal across 6 orders, B0–16 19/15%, B17–24 52/45%, B25–27 30/40%.
+B17+B21+L25H14 jointly 54/58%. H14 alone 28/28%, added last 13/17%. Overlap matters.

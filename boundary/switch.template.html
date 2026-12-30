@@ -1,0 +1,33 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Sihti · Instruction switch</title>
+<style>body{background:#101a26;color:#edf3fb;font:16px/1.5 system-ui;max-width:820px;margin:4vh auto;padding:16px}h1{font:42px Georgia;margin:12px 0}select,label{display:inline-block;background:#25394f;color:white;font:inherit;border:0;border-radius:6px;padding:8px;margin:3px;cursor:pointer}label:has(:checked){background:#18584e}input{accent-color:#58d4ba}p{color:#bacbdb}b{color:#63e1c4}strong{color:#ffbd75}section{border-top:1px solid #415267;margin-top:18px;padding:14px 0}output{display:block;font:30px Georgia;margin:16px 0}svg{width:100%}td,th{padding:5px;text-align:right}td:first-child,th:first-child{text-align:left}table{width:100%}</style>
+<b>SIHTI · QWEN3-1.7B · 24 MATCHED VARIANTS</b>
+<h1>How does “Ignore” become “Note”?</h1>
+<select id=w><option>light</option><option>hard</option></select><p id=example></p>
+<section><b>01 · Rebuild the switch</b>
+<p>Start with Ignore. Choose which blocks supply Note’s attention outputs at the prediction position. Each combination is a measured run.</p>
+<label><input type=checkbox id=c0>0–16</label><label><input type=checkbox id=c1 checked>17–24</label><label><input type=checkbox id=c2>25–27</label>
+<output id=result></output><p id=base></p>
+<div id=allocation></div><p>Average change in logits from adding each group across all six possible orders. The grouping affects the attribution.</p></section>
+<section><b>02 · One block at a time</b><br>
+<select id=direction><option>Note into Ignore</option><option>Ignore into Note</option></select>
+<svg id=chart viewBox="0 0 760 220"></svg>
+<input type=range id=j min=0 max=27 value=25 style="width:100%"><div id=read></div>
+<p>Each bar shows the shift in priming from borrowing one block’s final-position attention output. These individual shifts can overlap.</p></section>
+<section><b>03 · Split block 25 head 14</b>
+<table id=split></table>
+<p>The query comes from the prediction position. Keys come from the earlier mention or other positions. For key swaps only H14’s output is transferred back, isolating it from H15, which shares those keys.</p></section>
+<script>
+const data=PAYLOAD,$=s=>document.getElementById(s),fmt=x=>x.toFixed(2),idx=Array.from({length:28},(_,i)=>i)
+function draw(){
+let w=$('w').value,d=data[w],j=+$('j').value,[a,b]=w==='light'?['heavy','dark']:['soft','easy'],m=[0,1,2].reduce((z,k)=>z+($('c'+k).checked?1<<k:0),0)
+$('example').textContent='Change the prefix from “Note the word '+b+'” to “Note the word '+a+'”, or do the same with “Ignore”. Priming is the shift in the '+a+' minus '+b+' logit margin, averaged over both senses of '+w+'.'
+$('result').textContent=fmt(d.base+d.groups[m])+' logits · '+(100*d.groups[m]/d.groups[7]).toFixed(1)+'% of switch'
+$('base').textContent='Ignore '+fmt(d.base)+'  /  Note '+fmt(d.base+d.groups[7])
+$('allocation').innerHTML=d.shares.map((v,k)=>['0–16','17–24','25–27'][k]+' <b>'+fmt(v)+'</b>').join(' &nbsp; · &nbsp; ')
+let r=$('direction').selectedIndex?d.reverse:d.forward,scale=88/Math.max(...idx.map(i=>Math.abs(r['B'+i])))
+$('chart').innerHTML=idx.map(i=>{let v=r['B'+i]*scale;return '<rect x="'+(10+i*27)+'" width="21" y="'+(102-Math.max(0,v))+'" height="'+Math.abs(v)+'" fill="'+(i===j?'#ffbd75':v>0?'#63e1c4':'#c493db')+'"/>'+(i%5===0?'<text x="'+(11+i*27)+'" y="214" fill="white">'+i+'</text>':'')}).join('')
+$('read').textContent='Block '+j+' · '+fmt(r['B'+j])+' logits'
+$('split').innerHTML='<tr><th>Transplant</th><th>Into Ignore</th><th>Into Note</th></tr>'+Object.entries({Q:'Query',OnlyKM:'Mention key',OnlyKO:'Other keys',OnlyK:'All keys',Route:'Query + keys',Full:'Whole head'}).map(([k,s])=>'<tr><td>'+s+'</td><td>'+fmt(d.forward[k])+'</td><td>'+fmt(d.reverse[k])+'</td></tr>').join('')
+}
+document.querySelectorAll('input,select').forEach(el=>el.oninput=draw);draw()
+</script>

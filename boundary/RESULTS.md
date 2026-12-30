@@ -322,3 +322,13 @@ Zero all values at the mention in block 25. Copy just one resulting head output 
 | hard Ignore | −1.14 | −0.61 | +1.64 | +0.82 |
 
 H14 removal lowers and H15 removal raises the gap in every variant of each condition (frame_bias.json holds the underlying side-averaged margins). The same head indices at B22 have separate weights. Other heads contribute too, particularly B25 H12 for hard. Under Ignore, B25 H14 attention to the mention falls from 20.3% to 5.3% for light and 19.8% to 4.3% for hard. H15 rises from 12.2% to 14.0% and 9.8% to 13.0%. The changed instruction can also change the values and later computations. These observations alone cannot attribute the switch to attention weights or establish a general copy-suppression circuit.
+
+## Locating the Note / Ignore switch
+
+Open switch.html. Run boundary/build_switch.py to rebuild from switch_pairs.json. The latter is a compact export of per-frame priming gaps from /run?pairs for specs 81ea4c5207a9, e1e179fe2f67 and 91dba1b2e2a7 in that order. Priming is the shift in the answer margin from changing the earlier mention from answer1 to answer0, averaged over both sense cues. All swaps here concern the final position unless stated otherwise.
+
+For Note into Ignore, swapping only the B25 H14 query moves priming by +0.81/+0.40 logits (light/hard). Swapping the mention's key alone moves it +1.21/+1.62, other keys together +0.05/−0.02. Reversing the mention swap gives −1.04/−1.48. Key effects are isolated through H14 by a second transplant. Both sides of the lookup matter. This does not locate where the earlier token acquired its instruction dependence.
+
+The full difference is 9.46/10.06 logits. Transplanting all 28 attention outputs at last reproduces the donor gap within 0.00008 on every pair. This is a pipeline check because the final input token is shared and MLPs are position-wise. Across all six orders for adding groups, mean marginal contributions in logits are 1.78/1.52 for B0–16, 4.89/4.54 for B17–24, and 2.79/4.00 for B25–27. These Shapley allocations depend on the chosen groups, baseline and intervention. All other attention outputs transplanted without L25H14 already recover 8.18/8.39 logits. The head's marginal contribution then falls to 1.28/1.66 from 2.67/2.82 alone.
+
+The exploratory combination B17 + B21 + L25H14 moves the gap 5.09/5.82. Swapping B22 alone pushes against the switch for all 24 variants per task in both directions. The 12 templates and prefixed copies are related observations. Opposite shifts do not by themselves establish a dedicated inhibition circuit.
