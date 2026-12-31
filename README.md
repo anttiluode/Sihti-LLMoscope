@@ -2,6 +2,38 @@
 
 A computational equalizer for frozen Qwen3-1.7B. Click a token, move through its 56 attention and MLP updates, interrupt a forward pass and compare alternative returns. The field controls in PhiWorld2 inspired the interface. Sihti supplies the saved residue and SihtiStack the distinction between bookkeeping and a causal return.
 
+## What happens when we ask a model to ignore a word?
+
+We started with a question about timing. The opposite of *light* could be *heavy* or *dark*. If we temporarily remove some of the information that tells the model whether we mean weight or brightness, how late can we put it back?
+
+In one experiment the model got both senses right in 23 of 24 paired tests. With information withheld, that fell to 8. We adjusted the size of the saved signal and put it back after block 19, one of the model's processing stages. The score climbed to 20. Waiting just one more block gave us 12. That led us to ask what the model had already done with the information by the time we returned it.
+
+### Can we move an instruction from one word to another?
+
+Try reading these two openings.
+
+> Please note the word heavy.
+>
+> Please ignore the word heavy.
+
+Now imagine the next question asks for the opposite of *light*. How much does seeing *heavy* pull the answer toward *heavy*? We call that pull **priming**. We measure it by changing which answer we mention and comparing the scores the model gives the two possible answers. A stronger pull can help or hurt, depending on the question.
+
+We used a tool called the Jacobian lens to look for signs of the instruction inside the model. The period after *heavy* showed a strong signal. We guessed that swapping the period's internal state between the two runs would change the answer. By block 20 that swap made very little difference. Swapping the state at *heavy* itself still mattered. **Where we could read the instruction and where we could change the answer were different places.**
+
+Then we tried something stranger. At the position of *heavy*, just after block 16, we recorded the difference between the two runs. We added that difference to a run that said “Please ignore the word bland.” The model became more inclined to answer *bland*. A change measured on one word had changed how the model treated another.
+
+We tried ten words from five families of questions about *light*, *hard*, *old*, *hot* and *rich*. All 80 transfers between families pushed the model toward the receiving word. These comparisons share prompts and words. They are not 80 independent trials.
+
+### How far does that result go?
+
+We left out one family at a time and averaged the differences from the other eight words. Adding that average under *Please ignore* worked about as well as using the target word's own difference. Subtracting it under *Please note* reduced priming for all ten words. By contrast, when we transferred differences between paired words at the final position after block 20, the effect varied in sign and largely disappeared on average.
+
+The wording mattered too. After “Noise: the word heavy.” the same push barely increased priming. Had the model stopped responding? We tried seven strengths, including zero, across three families. Priming under *Noise* already started close to its highest measured value. We could still turn it down. Under *Please note*, pushing too far actually reduced priming. None of the twelve combinations of wording and family rose steadily across the whole range.
+
+Our best description so far is that **we can transfer part of how the model treats a word separately from the word itself**. We sometimes call this a temporary “attitude”. The model's weights stayed fixed throughout. We still want to know how much comes from the repeated sentence structure and whether the changes that work so similarly actually point in the same direction inside the model.
+
+For the evidence, see the [earlier experiments](boundary/RESULTS.md), the [research log with predictions and corrections](hi.txt), and the [cross-family](boundary/claude_xfam16.py) and [held-out family](boundary/claude_common.py) analyses. The interactive replay below focuses on the original timing experiment.
+
 ## Start here
 
 Open **index.html** alongside demo.js and lab.js. No network or GPU needed for replay. Select B19, choose Withheld, then Size matched. Click the last token at block 20 and step between attention and MLP. Switch from Write difference to State difference to see the intervention itself. Change to B20 to delay the return one more block. The recorded study at the bottom compares groups of prompts independently of the current trace.
